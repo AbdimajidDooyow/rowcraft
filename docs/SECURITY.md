@@ -1,6 +1,8 @@
 # Security model
 
-These are proposed controls and review scenarios. The initial scaffold has no identity, access enforcement, upload path or network service suitable for user data. Resolve [O02](DECISIONS.md) before enabling protected operations.
+The current [health listener](API.md) binds to IPv4 loopback, accepts no dataset inputs and returns a constant payload. Port validation and bind failures produce fixed errors without supplied values. The process logs its successful local listening address. HTTP read, write and idle timeouts limit connection lifetimes. It has no identity or access enforcement and is unsuitable for user data.
+
+The controls and review scenarios below are proposed. Resolve [O02](DECISIONS.md) before enabling protected operations.
 
 ## Trust boundaries
 

@@ -2,11 +2,17 @@
 
 Rowcraft is a free, open-source visual data engineering studio in development. Its central workflow will let users turn data cleanup and analysis into reusable visual pipelines. Core functionality must be usable without paid APIs or commercial subscriptions.
 
-**Phase 00** provides a React page with a Rowcraft heading and a dependency-free Go module. There is no running backend, database, worker, authentication or dataset processing yet. See [current progress](docs/PROGRESS.md) before planning work.
+**Phase 01** provides a React page with a Rowcraft heading and a Go API with one process health probe. The two programs run independently. Database access, workers, authentication and dataset processing remain planned. See [current progress](docs/PROGRESS.md) before planning work.
 
 ## Local development
 
-Use Git, Node.js 22.12 or newer with npm, and Go 1.27.5 as declared in [go.mod](backend/go.mod). The initial build was checked with Node.js 22.14.0 and npm 10.9.2. No secrets, containers or external services are needed for development after dependency installation.
+Use Git, Node.js 22.14.0 with npm 10.9.2 and Go 1.27.5 as declared in [go.mod](backend/go.mod). No secrets, containers or external services are needed at runtime.
+
+Run the [shared checks](scripts/check.sh) from the root with Bash or Git Bash on Windows. This installs the locked frontend packages, builds both applications and runs the Go checks. See [Testing](docs/TESTING.md) for race detector prerequisites.
+
+```sh
+bash scripts/check.sh
+```
 
 From the repository root, install the [frontend](frontend/package.json) using its lockfile and build it.
 
@@ -19,18 +25,16 @@ npm run dev
 
 Open the local URL printed by Vite. Stop the server with Ctrl+C. Use `npm run typecheck` for a type-only check or `npm run preview` to inspect a production build. On Windows with PowerShell script restrictions use `npm.cmd` in place of `npm`.
 
-In a separate terminal, start at the repository root and check the backend.
+In a separate terminal, start the API from the repository root.
 
 ```sh
 cd backend
-gofmt -l .
-go mod tidy -diff
-go mod verify
-go test ./...
-go vet ./...
+go run ./cmd/api
 ```
 
-Expect no formatting or module changes. The root package currently reports no test files. No backend startup command exists.
+Open [the health probe](http://127.0.0.1:8080/healthz) or run `curl http://127.0.0.1:8080/healthz`. Expect HTTP 200 and `{"status":"ok"}`. Stop with Ctrl+C.
+
+The API binds only to IPv4 loopback. The optional `ROWCRAFT_API_PORT` environment variable accepts one to five decimal digits from 0 to 65535. Unset means 8080. Set it to 0 to choose a free port and use the printed address. Empty or invalid values fail at startup.
 
 ## Repository guide
 
@@ -40,7 +44,7 @@ Expect no formatting or module changes. The root package currently reports no te
 | [Requirements](docs/REQUIREMENTS.md) | Functional and cross-cutting outcomes with stable IDs |
 | [Architecture](docs/ARCHITECTURE.md) | Module boundaries, process responsibilities and data flow |
 | [Database](docs/DATABASE.md) | Logical data relationships, transactions and consistency |
-| [API](docs/API.md) | Interface conventions and proposed resource behavior |
+| [API](docs/API.md) | Health contract, interface conventions and proposed resource behavior |
 | [Design](docs/DESIGN.md) | Interaction patterns, states and accessibility |
 | [Security](docs/SECURITY.md) | Trust boundaries, privacy controls and abuse cases |
 | [Testing](docs/TESTING.md) | Verification methods, fixtures and performance gates |

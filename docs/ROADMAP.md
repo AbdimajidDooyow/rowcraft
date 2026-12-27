@@ -1,6 +1,6 @@
 # Delivery roadmap
 
-Phase 00 is the initialization assignment. Later phases and gates are proposals for incremental delivery. Use [Progress](PROGRESS.md) for actual status and [Decisions](DECISIONS.md) for unresolved prerequisites. A phase number describes sequence, not authorization to begin work.
+Use [Progress](PROGRESS.md) for actual status and [Decisions](DECISIONS.md) for unresolved prerequisites. Future phases and gates are proposals for incremental delivery. Start a phase only when assigned.
 
 ## 00 · Repository foundation
 
@@ -9,7 +9,7 @@ Phase 00 is the initialization assignment. Later phases and gates are proposals 
 
 ## 01 · API foundation and automated checks
 
-Resolve O01. Introduce a small Go API entry point with bounded startup and graceful shutdown, an OpenAPI contract for process health and repeatable local and CI checks. Keep this slice independent of persistence and workers.
+Resolve O01 (see [D005](DECISIONS.md)). Introduce a small Go API entry point with bounded startup and graceful shutdown, an OpenAPI contract for process health and repeatable local and CI checks. Keep this slice independent of persistence and workers.
 
 - A clean checkout builds both applications. A test starts the API on an ephemeral port, validates the health response and content type against the contract and observes shutdown within five seconds.
 - Malformed configuration fails before listening and does not expose values. An unknown route returns 404. CI runs the same checks and rejects a deliberately incompatible contract example.

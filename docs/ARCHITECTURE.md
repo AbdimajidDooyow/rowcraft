@@ -1,6 +1,10 @@
 # Architecture
 
-[Decisions](DECISIONS.md) records approved direction. [Progress](PROGRESS.md) describes the actual tree. The following is a proposed target design. Introduce packages and processes only when their first use case arrives.
+[Decisions](DECISIONS.md) records approved direction. [Progress](PROGRESS.md) describes the actual tree.
+
+The current Go entry point in [cmd/api](../backend/cmd/api/main.go) owns port validation, the loopback listener, HTTP timeouts and signal handling. Startup uses a three-second listen context with a literal IP and no external dependencies. On interrupt or SIGTERM, stop accepting connections, allow four seconds for active requests to finish and close remaining connections on timeout. The only route is the [process probe](API.md).
+
+The rest of this document describes the proposed target. Introduce packages and processes only when their first use case arrives.
 
 ## Responsibilities
 
@@ -12,7 +16,7 @@
 | Go application modules | Domain invariants, orchestration, transaction boundaries and narrow interfaces to adapters | HTTP, SQL driver or broker types in business rules |
 | Node.js tools | Future SDK generation, integration tooling and client examples from the API contract | A separate interpretation of graph execution or direct metadata writes |
 
-Start with a modular codebase. Future Go entry points under cmd/api and cmd/worker should compose the same internal modules. Split a deployable service only with evidence of independent scaling, isolation or ownership needs. Neither a new module nor an entry point implies its own database.
+Start with a modular codebase. The API and future cmd/worker entry point should compose the same internal modules. Split a deployable service only with evidence of independent scaling, isolation or ownership needs. Neither a new module nor an entry point implies its own database.
 
 ## Module ownership
 

@@ -1,6 +1,14 @@
 # API conventions
 
-Proposed HTTP and OpenAPI contract. Phase 00 serves no endpoints. When introduced, a version-controlled OpenAPI document in the backend should own exact paths, types, errors and examples. This document owns conventions. Generate clients from the contract and check for drift.
+## Implemented process probe
+
+The [OpenAPI document](../backend/openapi.json) owns the exact contract. `GET /healthz` returns HTTP 200 with `Content-Type: application/json` and the single object `{"status":"ok"}`. The response is marked `no-store`. It shows that this process can serve requests. It makes no claim about dependency readiness. The Go router handles HEAD for GET, rejects POST with 405 and returns 404 for unknown routes.
+
+The probe is public on the local listener. It exposes no configuration, version or host details. See [D005](DECISIONS.md) for compatibility and [README](../README.md) for startup.
+
+## Proposed product API
+
+All resource, error and client conventions below apply to future product endpoints. Extend OpenAPI with their types, errors and examples before generating clients.
 
 ## Resource semantics
 

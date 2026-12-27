@@ -2,7 +2,15 @@
 
 ## Current baseline
 
-From the repository root, run the frontend and backend sequences in [README](../README.md). The production build includes strict TypeScript checking. Inspect the generated entry point and verify the visible Rowcraft heading when rendering changes. The empty Go package should compile and vet cleanly. A report of no test files is expected in Phase 00. There is no CI or application test suite yet.
+Run `bash scripts/check.sh` from the repository root using the [documented toolchain](../README.md). The [verification script](../scripts/check.sh) checks formatting, `go mod tidy -diff`, module integrity, the API build, vet and uncached Go tests. It runs the race detector when cgo is enabled and fails in CI if cgo is disabled. Use a compatible C compiler for race checks, such as LLVM-MinGW with `CC=clang` and `CGO_ENABLED=1` on Windows. Ordinary API builds have no C dependency.
+
+The same script runs `npm ci --no-audit --no-fund` and `npm run build`, which includes strict TypeScript checking. It writes ignored outputs under backend/bin and frontend/dist. Inspect the generated entry point and verify the visible Rowcraft heading when rendering changes. There is no frontend interaction suite yet.
+
+### Process health gate
+
+- From backend, run `go test -v -count=1 ./cmd/api`. The tests bind a real ephemeral IPv4 loopback port, check the HTTP status, media type and exact JSON value against [OpenAPI](../backend/openapi.json), exercise 404 and 405 responses and require the listener to stop within five seconds of cancellation.
+- The startup tests cover missing digits, signs, excess digits, whitespace, overflow, a synthetic canary and a port already in use. Invalid ports must produce no listener and a fixed diagnostic. When changing signal handling, also exercise the compiled program with Ctrl+C or SIGTERM on a supported host.
+- For a negative control, use a disposable checkout. Change only the 200 JSON example for GET /healthz to `{"healthy":true}`. Run the same script. Expect a nonzero exit with `health example violates the schema`. Discard the modified copy. A passing unmodified run and a failing mutation together demonstrate the gate.
 
 For repository changes, inspect untracked files as well as diffs. Check relative Markdown links with case-sensitive paths, skill folder and metadata agreement, line endings and Git ignore behavior. Test both ignored and retained examples, including a nested environment file, an example environment file, the lockfile and local skills.
 

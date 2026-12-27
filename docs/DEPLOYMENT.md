@@ -1,6 +1,10 @@
 # Deployment plan
 
-Phase 00 uses local Node.js and Go tooling only. See [README](../README.md) for available commands. Everything below is proposed. No images, orchestration manifests, workflows or services have been provisioned.
+## Current verification workflow
+
+The [GitHub Actions workflow](../.github/workflows/ci.yml) defines one Ubuntu job for pushes and pull requests. It uses commit-pinned actions, read-only contents access, no persisted checkout credential and a ten-minute timeout. It installs the toolchains and runs the [shared script](../scripts/check.sh) with race detection required. There is no publishing or deployment step. See [README](../README.md) for local commands.
+
+Everything below is proposed. No images, orchestration manifests or infrastructure services have been provisioned.
 
 ## Target profiles
 
@@ -14,7 +18,7 @@ Serve static frontend assets and route API traffic through a TLS entry point. Ke
 
 ## Build and rollout
 
-1. Reproduce local checks in GitHub Actions when CI is introduced. Use least-privilege workflow permissions and pin action revisions. Keep untrusted changes separate from jobs that receive credentials.
+1. Extend the verification workflow as new tests arrive. Preserve least-privilege permissions and action pins. Keep untrusted changes separate from jobs that receive release credentials.
 2. Build API and worker from the same revision. Lock toolchains and base images, verify dependencies and licenses, scan artifacts and record image digests and a component inventory. Promote the same immutable artifacts between environments.
 3. Validate configuration at startup. Inject runtime credentials through an operator-controlled source such as OpenBao or Vault. Keep client configuration public. Reject missing required secrets without echoing values.
 4. Verify backup freshness. Apply compatible schema expansion once, then roll out consumers that understand both old and new messages before switching producers. Gate traffic on readiness. Drain old work before removing compatibility.

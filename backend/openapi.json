@@ -1,0 +1,29 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Rowcraft API",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/healthz": {
+      "get": {
+        "operationId": "getProcessHealth",
+        "summary": "Check that the API process can serve HTTP requests",
+        "responses": {
+          "200": {
+            "description": "The process is responding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "const": { "status": "ok" }
+                },
+                "example": { "status": "ok" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

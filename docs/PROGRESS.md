@@ -1,5 +1,25 @@
 # Project progress
 
+## 2026-12-27 · Phase 01 complete · API foundation and automated checks
+
+**Delivered scope.** The [API process](../backend/cmd/api/main.go) serves the [OpenAPI health contract](../backend/openapi.json) on loopback with bounded startup, HTTP timeouts and graceful shutdown. [D005](DECISIONS.md) resolves O01. The [workflow](../.github/workflows/ci.yml) calls the same [verification script](../scripts/check.sh) used locally. This covers the process-level configuration redaction case of Q04 only. There is no product API, persistence, authentication or worker.
+
+### Verification record
+
+- On Windows x64 with Go 1.27.5, Node.js 22.14.0 and npm 10.9.2, ran `CI=true bash scripts/check.sh` against a clean 42-file checkout made with a temporary Git index. Formatting, module tidiness and verification, Go build, vet, uncached tests, race tests, locked npm install, TypeScript and Vite build all passed.
+- `go test -v -count=1 ./...` passed three top-level tests covering seven invalid ports, an occupied port and the HTTP lifecycle. The live ephemeral listener returned 200 with the exact JSON contract, 404 for an unknown path and 405 for POST. Cancellation stopped the listener within five seconds. `go test -race -count=20 ./cmd/api` passed using temporary LLVM-MinGW.
+- The compiled executable returned 200 and exited with code 0 about 7 ms after a Windows Ctrl+Break signal. An invalid configuration exited 1 without logging the canary or starting the listener.
+- Replacing the example with `{"healthy":true}` only in the disposable checkout made the shared script exit 1 with the expected schema diagnostic. The source contract remains intact. The check is specific to this constant response.
+- Local actionlint 1.7.12 passed. Action inputs were checked against the pinned revisions. GitHub-hosted execution and Linux signal behavior were not exercised. Nothing was published.
+
+### Next work
+
+[Phase 02](ROADMAP.md) is unstarted. Resolve O02 with the access model and a cross-workspace threat review before introducing metadata storage or protected operations.
+
+## 2026-12-27 · Phase 00 follow-up
+
+Verified the permanent Windows Go 1.27.5 installation on the machine PATH against the matching executable from the checksum-verified distribution. Removed the redundant user copy. Reviewed all 36 baseline files for sensitive material and generated outputs, checked npm registry and integrity fields and ran `git diff --cached --check`. Created the local root commit `32b6d4a` on main.
+
 ## 2026-12-27 · Phase 00 complete · Repository initialization
 
 **Delivered scope.** Local Git repository on main, shared editor and ignore rules, MIT license and [development commands](../README.md). The frontend mounts a Rowcraft heading using React, TypeScript and Vite. The backend contains a local Go module and a package declaration with no runtime behavior. Twelve topic documents, [project instructions](../AGENTS.md), two scoped instruction files and nine local skills provide the session handoff.
