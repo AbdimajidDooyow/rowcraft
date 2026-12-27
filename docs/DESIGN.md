@@ -1,0 +1,24 @@
+# Studio design direction
+
+Proposed interaction model for [product journeys](PRODUCT.md). Phase 00 renders only a title. Add UI libraries when a specific interaction needs them.
+
+## Workspace
+
+Keep the active project, dataset version or pipeline revision and unsaved state visible. Use compact navigation for datasets, pipelines and run history. Give the central workspace to the current task. A collapsible inspector can show column details, operation parameters or run diagnostics without losing selection.
+
+Use a restrained neutral surface, one primary action color, readable system type, tabular figures for measurements and monospaced type for identifiers. Define tokens for spacing, contrast, focus, selection and semantic states before introducing themes. Evaluate Tailwind CSS for tokens and shadcn/ui for accessible primitives. Keep feature-specific behavior out of shared primitives.
+
+## Views and behavior
+
+- **Import.** Show a sample, detected encoding and dialect, editable types and a summary of rejected records. Separate confirmation from parsing. Canceling returns to the prior valid state.
+- **Explore.** Keep column names, types and sort direction visible while scrolling. Distinguish empty strings, nulls, truncation and invalid cells with text or icons. Preserve focus and scroll position when fetching another page. Label a sample with its size and source version.
+- **Quality.** Rank findings by affected count and severity. Show evidence, confidence when meaningful and expected impact. Preview a suggested step beside the original values. Allow dismissal without modifying a version.
+- **Pipeline.** Consider React Flow for the canvas. Provide a synchronized list for keyboard navigation, adding nodes, choosing ports, connecting and disconnecting. Show validation at the affected node and in a focusable summary. Preserve undo history for drafts. Distinguish saving a revision from running it.
+- **Run.** Display pinned inputs, timestamps and node state. Use indeterminate progress when totals are unknown. Distinguish cancellation requested from canceled. Keep failed attempts inspectable. Offer a safe retry or a route back to an editable copy.
+- **Compare and analyze.** Label left and right versions, key policy, filters and units. Pair ECharts visualizations with an accessible data summary and table. Bound chart points and explain aggregation. Make export scope explicit.
+
+## State and accessibility checks
+
+For each surface exercise first use, loading, empty result, partial data, stale response, denied access, error and recovery where applicable. Switching versions mid-request must never display the old rows under the new label. A conflicted save should preserve the local draft.
+
+Target WCAG 2.2 AA. Test keyboard-only navigation, visible focus, screen reader names and announcements, reduced motion, contrast and 200% zoom. Use text with status colors. Restore focus after dialogs. On narrow screens collapse inspectors before hiding primary controls and contain wide tables within their own scroll region. Validate dense views with long labels, mixed direction text and large numeric values.
