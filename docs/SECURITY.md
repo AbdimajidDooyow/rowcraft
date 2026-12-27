@@ -1,8 +1,25 @@
 # Security model
 
-The current [health listener](API.md) binds to IPv4 loopback, accepts no dataset inputs and returns a constant payload. Port validation and bind failures produce fixed errors without supplied values. The process logs its successful local listening address. HTTP read, write and idle timeouts limit connection lifetimes. It has no identity or access enforcement and is unsuitable for user data.
+## Current local boundary
 
-The controls and review scenarios below are proposed. Resolve [O02](DECISIONS.md) before enabling protected operations.
+[D006](DECISIONS.md) defines the initial trust and retention model. Only run the API and Vite on trusted loopback. The operator controls database access and is responsible for distributing keys outside logs and shell history. Operators should capture the one-time key output privately. Rotate a suspected exposed key immediately and verify previous sessions fail. The public process probe exposes no workspace information.
+
+Sign-in uses an independently generated 32-byte random key. The server creates a fresh 32-byte random session token on each successful exchange. SHA-256 digests stored in PostgreSQL are for high-entropy random values only. Never reuse this mechanism for user-chosen passwords. The server checks expiration and revocation on protected data operations. Logout removes only the submitted session. Credential rotation serializes against key exchange, updates the key and removes all sessions together.
+
+The client sends explicit bearer authorization with cookies omitted and redirects disabled. It does not persist the token in Web Storage. The API offers no cross-origin access. Request bodies are capped at 4 KiB, application responses use no-store, and application failures expose a fixed code and request ID. Do not log request bodies, authorization headers or database connection strings.
+
+### Threat review
+
+| Risk | Current control and limits |
+| --- | --- |
+| A user substitutes a workspace or project ID | Server joins memberships for discovery and scopes every project query to the authorized workspace. Foreign IDs return 404. |
+| An editor keeps a stale tab after losing access | The next operation checks the live grant, without trusting the selected role in React. An authorized in-flight write can finish before revocation commits. Previously displayed data cannot be recalled. |
+| An edit silently overwrites another | The server compares the revision while holding the row lock. A 412 preserves the browser draft for explicit review. |
+| A session token is copied | A stolen bearer can be replayed until expiry or revocation. Sign out before closing. Refresh only clears the in-memory copy. The studio renders names as React text. |
+
+This release does not provide public hosting, login throttling, centralized auditing or hardened tenant isolation from the database operator. Resolve those requirements and transport security before expanding the trust boundary.
+
+The additional controls and review scenarios below are proposals for future capabilities.
 
 ## Trust boundaries
 

@@ -1,0 +1,47 @@
+:root {
+  font: 16px/1.5 system-ui, sans-serif;
+  color: #192440;
+  background: #f6f8fc;
+  --blue: #3157cb;
+  --line: #dce2ee;
+}
+
+* { box-sizing: border-box; }
+body, h1, h2, p, ul { margin: 0; }
+h1 { font-size: clamp(1.45rem, 4vw, 1.85rem); letter-spacing: -.04em; line-height: 1.2; }
+h2 { font-size: 1.15rem; }
+p, small { color: #53617b; overflow-wrap: anywhere; }
+button, input, select { font: inherit; color: inherit; border: 1px solid #b8c3d8; border-radius: 8px; padding: .6rem .9rem; background: white; }
+button, label, select { font-size: .9rem; font-weight: 600; }
+button { cursor: pointer; background: var(--blue); color: white; border-color: transparent; }
+button:hover { filter: brightness(.92); }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 3px solid #5687ff; outline-offset: 3px; }
+input { width: 100%; margin: .4rem 0 1.2rem; }
+.secondary { background: white; color: #233459; border-color: var(--line); }
+.link { background: transparent; color: var(--blue); }
+.danger { background: #ad2742; }
+.link.danger { color: #a5223d; background: transparent; }
+[role=alert] { color: #922338; background: #fff1f2; padding: .8rem; margin: 0 0 1rem; border-radius: 8px; }
+.entry { min-height: 100dvh; display: grid; place-items: center; padding: 1.2rem; background: radial-gradient(#cad5ee .85px, transparent 1px) 0 0 / 22px 22px; }
+.login, .editor, .empty, ul:not(:empty) { background: white; border-radius: 14px; border: 1px solid var(--line); }
+.login { width: min(100%, 435px); padding: clamp(1.5rem, 5vw, 2.6rem); box-shadow: 0 15px 50px #273e7912; }
+.brand, header, .toolbar, .heading, li, .actions { display: flex; align-items: center; gap: .65rem; flex-wrap: wrap; }
+.brand { font-weight: 720; letter-spacing: -.04em; font-size: 1.3rem; }
+.login h1 { margin: 2rem 0 .75rem; }
+.login p, .editor p { margin-bottom: 1.35rem; font-size: .93rem; }
+.login button { width: 100%; padding: .8rem; }
+header, .heading, li { justify-content: space-between; }
+header { background: white; border-bottom: 1px solid var(--line); padding: .95rem 5%; }
+.workspace { width: min(90%, 960px); margin: 2rem auto; }
+select { max-width: 100%; }
+.role { color: #2849a3; background: #e5ebff; border-radius: 1rem; font-size: .82rem; padding: .2rem .65rem; text-transform: capitalize; }
+.toolbar .link { margin-left: auto; }
+.heading { margin: 2.5rem 0 1.4rem; }
+.editor { margin-bottom: 1rem; padding: 1.35rem; }
+.empty { text-align: center; padding: 4rem 1rem; border-style: dashed; }
+.empty p { margin-top: .4rem; }
+ul { padding: 0; }
+li { padding: 1.25rem; overflow-wrap: anywhere; }
+li + li { border-top: 1px solid var(--line); }
+li small { display: block; margin-top: .2rem; }

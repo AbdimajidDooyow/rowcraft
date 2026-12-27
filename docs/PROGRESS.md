@@ -1,5 +1,15 @@
 # Project progress
 
+## 2026-12-27 · Phase 02 complete · Access and metadata foundation
+
+**Delivered scope.** [D006 and D007](DECISIONS.md) resolve O02 and select persistence and testing conventions. Added transactional PostgreSQL migrations, operator provisioning and rotation, revocable sessions, workspace discovery and scoped project management. The React studio handles reader permissions and explicit conflict recovery. This demonstrates F01, Q03 and Q04 for projects and sessions only.
+
+**Local evidence.** Windows x64, PostgreSQL 17.12, Go 1.27.5, Chrome, Node.js 22.14.0 and npm 10.9.2. With a disposable database, `CI=true bash scripts/check.sh` passed both builds, type checking, formatting, module checks, vet, browser interactions, integration and race tests. Empty installation, populated upgrade, repeated migration and forced rollback passed. Ten additional race-detector runs of TestAccess each produced one successful edit and one 412. Two browser sessions demonstrated preservation and explicit resubmission of the losing draft.
+
+The compiled operator and API binaries passed migration, user creation, grant, sign-in, list, logout, rotation, shutdown and credential log checks. actionlint, npm audit and govulncheck passed. Hosted verification is recorded by the [Verify workflow](https://github.com/AbdimajidDooyow/rowcraft/actions/workflows/ci.yml) for the pushed commit.
+
+**Limits and next work.** Trusted loopback only. Provisioning and grants are local operator commands. Session tokens do not survive page reload in the client. No datasets, imports, processing workers or deployment infrastructure. [Phase 03](ROADMAP.md) is unstarted. Resolve O03 before implementing file storage or import.
+
 ## 2026-12-27 · Phase 01 complete · API foundation and automated checks
 
 **Delivered scope.** The [API process](../backend/cmd/api/main.go) serves the [OpenAPI health contract](../backend/openapi.json) on loopback with bounded startup, HTTP timeouts and graceful shutdown. [D005](DECISIONS.md) resolves O01. The [workflow](../.github/workflows/ci.yml) calls the same [verification script](../scripts/check.sh) used locally. This covers the process-level configuration redaction case of Q04 only. There is no product API, persistence, authentication or worker.

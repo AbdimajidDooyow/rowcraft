@@ -9,8 +9,8 @@ import (
 	"testing"
 )
 
-// The health schema permits one exact JSON value. Keep this check specific to
-// that contract and adopt a schema validator before supporting broader shapes.
+// Pin the original constant health response independently of the general
+// response schema checks for the versioned API.
 func checkHealth(t *testing.T, res *http.Response, body []byte) {
 	t.Helper()
 	data, err := os.ReadFile("../../openapi.json")

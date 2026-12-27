@@ -4,7 +4,16 @@
 
 Run `bash scripts/check.sh` from the repository root using the [documented toolchain](../README.md). The [verification script](../scripts/check.sh) checks formatting, `go mod tidy -diff`, module integrity, the API build, vet and uncached Go tests. It runs the race detector when cgo is enabled and fails in CI if cgo is disabled. Use a compatible C compiler for race checks, such as LLVM-MinGW with `CC=clang` and `CGO_ENABLED=1` on Windows. Ordinary API builds have no C dependency.
 
-The same script runs `npm ci --no-audit --no-fund` and `npm run build`, which includes strict TypeScript checking. It writes ignored outputs under backend/bin and frontend/dist. Inspect the generated entry point and verify the visible Rowcraft heading when rendering changes. There is no frontend interaction suite yet.
+The same script runs `npm ci --no-audit --no-fund` and `npm run build`, which includes strict TypeScript checking. It writes ignored outputs under backend/bin and frontend/dist.
+
+### Access and metadata gate
+
+Set `ROWCRAFT_TEST_DATABASE_URL` to a disposable PostgreSQL 17 database URL with schema creation privileges. Use a separate database from the development catalog. The [test helper](../backend/internal/testdb/testdb.go) creates a random schema per test, sets its search path and drops only that schema at cleanup. CI requires a test database. Without the URL the local script reports skipped integration coverage.
+
+- Run `bash scripts/check.sh` with Chrome installed. The built studio runs against a temporary Go HTTP test server. [Browser checks](../frontend/test/projects.mjs) cover keyboard sign-in, workspace selection, reader controls, two viewport widths, a stale edit with draft retention, deletion and sign-out.
+- From backend run `go test -v -count=1 ./internal/...` for migrations, constraints, authorization and response schemas. Test empty installation, upgrade after provisioning users and memberships, repeated migration and rollback after an intentional table collision. The API tests cover guessed IDs, reader denials, stale writes, role changes, session expiry, sign-out and key rotation.
+- Run `go test -race -count=10 -run TestAccess ./internal/httpapi` to repeat competing edits and check that exactly one returns 200, the other returns 412 and the revision advances once.
+- For dependency changes run `npm audit` from frontend and `govulncheck ./...` from backend. Inspect the staged diff for credentials and test data. When changing operator commands, smoke-test the compiled binaries with disposable credentials and inspect log output for leaks.
 
 ### Process health gate
 

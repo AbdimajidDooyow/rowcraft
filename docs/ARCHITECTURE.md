@@ -2,7 +2,11 @@
 
 [Decisions](DECISIONS.md) records approved direction. [Progress](PROGRESS.md) describes the actual tree.
 
-The current Go entry point in [cmd/api](../backend/cmd/api/main.go) owns port validation, the loopback listener, HTTP timeouts and signal handling. Startup uses a three-second listen context with a literal IP and no external dependencies. On interrupt or SIGTERM, stop accepting connections, allow four seconds for active requests to finish and close remaining connections on timeout. The only route is the [process probe](API.md).
+The current Go entry point in [cmd/api](../backend/cmd/api/main.go) owns port validation, the loopback listener, HTTP timeouts and signal handling. It allows four seconds for a configured PostgreSQL connection before the three-second listen context. Without a database URL only the process probe is registered. On interrupt or SIGTERM it drains for up to four seconds before closing remaining connections.
+
+The [HTTP adapter](../backend/internal/httpapi/routes.go) owns credentials in transit, JSON decoding, conditional headers, request budgets and error translation. The internal studio package owns [access](../backend/internal/studio/access.go) and [project operations](../backend/internal/studio/projects.go). It keeps the pgx pool private and puts authorization and project writes inside a single transaction. There is one persistence implementation. [cmd/admin](../backend/cmd/admin/main.go) provides the separate local operator boundary. No operator actions are registered over HTTP.
+
+The [React client](../frontend/src/App.tsx) holds its token in memory. The Vite proxy forwards same-origin API requests to the local Go process. Changing workspaces remounts the project view to isolate drafts and pending responses.
 
 The rest of this document describes the proposed target. Introduce packages and processes only when their first use case arrives.
 

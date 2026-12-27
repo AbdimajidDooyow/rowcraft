@@ -1,6 +1,10 @@
 # Studio design direction
 
-Proposed interaction model for [product journeys](PRODUCT.md). Phase 00 renders only a title. Add UI libraries when a specific interaction needs them.
+## Current project workspace
+
+Sign in with a private key, then select a workspace by owner. A role label explains access. Readers see project names and revisions. Editors and owners can create, rename or explicitly confirm permanent deletion. On a conflict, Load latest fetches the new revision and keeps the draft for review. Saving or deleting then requires a separate confirmation. Refresh workspaces updates grants and discards the active draft. Sign out requests server revocation.
+
+The remaining interaction model is proposed for future [product journeys](PRODUCT.md). Add UI libraries when a specific interaction needs them.
 
 ## Workspace
 

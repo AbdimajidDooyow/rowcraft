@@ -12,18 +12,32 @@ import (
 	"strconv"
 	"syscall"
 	"time"
+
+	"rowcraft/internal/httpapi"
+	"rowcraft/internal/studio"
 )
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	var store *studio.Store
+	if url, configured := os.LookupEnv("ROWCRAFT_DATABASE_URL"); configured {
+		startup, cancel := context.WithTimeout(ctx, 4*time.Second)
+		var err error
+		store, err = studio.Open(startup, url)
+		cancel()
+		if err != nil {
+			log.Fatal("database configuration or connection failed")
+		}
+		defer store.Close()
+	}
 	ln, err := listen(ctx)
 	if err != nil {
 		log.Fatal(err)
 	}
 	log.Printf("Rowcraft API listening on http://%s", ln.Addr())
-	if err := serve(ctx, ln); err != nil {
+	if err := serve(ctx, ln, store); err != nil {
 		log.Fatal(err)
 	}
 }
@@ -48,8 +62,11 @@ func listen(ctx context.Context) (net.Listener, error) {
 	return ln, nil
 }
 
-func serve(ctx context.Context, ln net.Listener) error {
+func serve(ctx context.Context, ln net.Listener, store *studio.Store) error {
 	mux := http.NewServeMux()
+	if store != nil {
+		httpapi.Register(mux, store)
+	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")

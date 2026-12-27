@@ -1,6 +1,20 @@
 # Data ownership and consistency
 
-This is a proposed logical model for PostgreSQL and immutable artifact storage. There is no schema, migration or running database in Phase 00. Confirm [open decisions](DECISIONS.md) on identity, storage and dispatch before writing migrations.
+## Implemented metadata
+
+PostgreSQL 17 is the tested target. [001_access](../backend/internal/studio/migrations/001_access.sql) creates principals, sessions, workspaces and additional memberships. Every successful user creation inserts both principal and owned workspace in one transaction. The owner's authority comes from the unique workspace owner. Additional grants have one constrained role per workspace and user. Session digests and key digests are distinct. Raw credentials never enter the schema.
+
+[002_projects](../backend/internal/studio/migrations/002_projects.sql) adds projects. The primary key pairs workspace and project UUIDs. Names are unique within each workspace. Revisions start at one. The API locks the session and any required membership for shared access during project operations. It locks the scoped project for update before comparing the submitted revision. After a competing commit, a waiting writer sees the new revision and fails with 412. Membership removal and sign-out wait for existing shared locks before taking effect.
+
+### Operator procedure
+
+See [README](../README.md) for commands. Use a dedicated database and trusted schema with no other writers. Keep ownership and DDL privileges with the operator. For a separate runtime role grant schema usage, SELECT on principals, sessions, workspaces, memberships and projects, INSERT and DELETE on sessions and projects, and UPDATE on project name and revision. For locking reads include column-level UPDATE on principals.username, memberships.role and sessions.digest. Never distribute database credentials to studio users.
+
+The [migration runner](../backend/internal/studio/database.go) serializes upgrades using a transaction advisory lock and applies unapplied embedded SQL files by filename in one transaction. It records each filename in schema_migrations. Lock timeout is five seconds and admin commands have a thirty-second budget. Append a new ordered file for changes. Never edit an applied migration. Back up populated databases first. If a step fails the whole batch rolls back. Resolve the cause and rerun. Prefer forward repair after commit.
+
+## Proposed extensions
+
+Only the access and project tables above exist. The model below also covers future storage. Resolve [open decisions](DECISIONS.md) on storage and dispatch before implementing them.
 
 ## Logical relationships
 
@@ -30,6 +44,6 @@ Use optimistic revision checks for concurrent edits and transactional allocation
 
 ## Evolution and recovery
 
-Introduce ordered, reviewed migrations with the first persistence slice. Test both empty installation and upgrade with populated fixtures. Expand compatibly, backfill in resumable batches, verify counts and references, then contract after old binaries retire. Assess lock duration and rollback feasibility before destructive changes. Prefer forward repair when reversal would discard new writes.
+Test both empty installation and upgrade with populated fixtures. Expand compatibly, backfill in resumable batches, verify counts and references, then contract after old binaries retire. Assess lock duration and rollback feasibility before destructive changes. Prefer forward repair when reversal would discard new writes.
 
 Back up the metadata snapshot and referenced immutable objects together. Check restore consistency using [deployment recovery](DEPLOYMENT.md). Include cross-scope foreign keys, duplicate submissions, stale leases, canceled publication and orphan cleanup in [integration tests](TESTING.md).

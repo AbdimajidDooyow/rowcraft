@@ -4,7 +4,9 @@
 
 The [GitHub Actions workflow](../.github/workflows/ci.yml) defines one Ubuntu job for pushes and pull requests. It uses commit-pinned actions, read-only contents access, no persisted checkout credential and a ten-minute timeout. It installs the toolchains and runs the [shared script](../scripts/check.sh) with race detection required. There is no publishing or deployment step. See [README](../README.md) for local commands.
 
-Everything below is proposed. No images, orchestration manifests or infrastructure services have been provisioned.
+The job starts an ephemeral PostgreSQL 17 service on runner loopback. Trust authentication is confined to this isolated CI database with synthetic records. Never copy that setting to a persistent database. The browser suite uses the runner's Chrome. Migrations run in private test schemas. For local setup follow [Database](DATABASE.md). There are no production deployments or publishing steps.
+
+Everything below is proposed.
 
 ## Target profiles
 

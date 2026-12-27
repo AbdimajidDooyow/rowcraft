@@ -4,6 +4,17 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export GOTOOLCHAIN=local
 
+if [[ "${CI:-}" == "true" && -z "${ROWCRAFT_TEST_DATABASE_URL:-}" ]]; then
+  echo "CI requires a disposable PostgreSQL test database" >&2
+  exit 1
+fi
+
+(
+  cd frontend
+  npm ci --no-audit --no-fund
+  npm run build
+)
+
 (
   cd backend
   unformatted=$(gofmt -l .)
@@ -13,9 +24,14 @@ export GOTOOLCHAIN=local
   fi
   go mod tidy -diff
   go mod verify
-  go build -o bin/ ./cmd/api
+  go build -o bin/ ./cmd/api ./cmd/admin
   go vet ./...
-  go test -count=1 ./...
+  if [[ -n "${ROWCRAFT_TEST_DATABASE_URL:-}" ]]; then
+    ROWCRAFT_BROWSER_TEST=1 go test -count=1 ./...
+  else
+    echo "Skipping PostgreSQL and browser checks without ROWCRAFT_TEST_DATABASE_URL" >&2
+    go test -count=1 ./...
+  fi
   if [[ "$(go env CGO_ENABLED)" == "1" ]]; then
     go test -race -count=1 ./...
   elif [[ "${CI:-}" == "true" ]]; then
@@ -24,10 +40,4 @@ export GOTOOLCHAIN=local
   else
     echo "Race detector skipped because cgo is disabled" >&2
   fi
-)
-
-(
-  cd frontend
-  npm ci --no-audit --no-fund
-  npm run build
 )

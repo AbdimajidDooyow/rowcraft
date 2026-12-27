@@ -32,11 +32,24 @@ Use Go's standard HTTP server and a loopback-only port to avoid a framework or e
 
 This narrow check avoids introducing a schema toolchain for a single static response. It cannot validate arbitrary OpenAPI documents. Before introducing variable payloads or client generation, choose a general validator and demonstrate an incompatible change against the prior supported contract. See [Testing](TESTING.md) for the negative control.
 
+## D006 · Adopted · 2026-12-27 · Local access and ownership
+
+Resolves O02 before Phase 02 implementation. Target a trusted self-hosting operator and a loopback-only studio. The operator provisions named principals and distributes a generated 256-bit sign-in key privately. No public registration, password recovery service or external identity provider. Store only SHA-256 digests of random credentials. Exchange a key for an independent eight-hour opaque bearer session. Keep it in browser memory only. Refresh requires sign-in. Sign-out revokes one session in PostgreSQL. Operator key rotation revokes all sessions. Do not send credentials over untrusted HTTP or use ambient cookies.
+
+Each principal owns one permanent workspace. Only the operator assigns or revokes additional reader and editor memberships. The owner and editors can create, rename and delete projects. Readers can list and inspect. Every request resolves the session and live scope on the server. A guessed workspace, swapped project ID or stale client selection must never expose another scope. Hide inaccessible objects with 404 and reject reader writes with 403. Serialize permission changes against writes and require the current revision for updates and deletion. Render untrusted names as text.
+
+Retain accounts and workspaces until operator decommissioning. Remove revoked memberships and sessions immediately, expire sessions by database time and prune expired rows on sign-in. Project deletion permanently removes its metadata after confirmation. Revisit deletion before storing dependent data. Backups remain under operator control. These choices trade persistent login and self-service invitations for a smaller trust boundary. Revisit before network deployment.
+
+## D007 · Adopted · 2026-12-27 · PostgreSQL and integration checks
+
+Use PostgreSQL 17 and pgx with a bounded pool. Prefer ordered embedded SQL and a transactional runner over an ORM for these two migrations. The operator applies migrations explicitly. Retain health-only startup without configuration so the process probe still works independently. A configured database must be reachable before binding.
+
+Extend D005 with a test-only JSON Schema validator for live versioned responses, including error cases. Keep the original exact health compatibility test. Use playwright-core with installed Chrome for browser interaction checks against the real HTTP adapter and PostgreSQL. This avoids a second frontend test runner and a browser download in npm install.
+
 ## Open decisions
 
 | ID | Resolve by | Evidence needed |
 | --- | --- | --- |
-| O02 | 02 | Define the initial trust boundary, identity and session mechanism, roles, workspace ownership, retention and deletion requirements. Review a cross-workspace threat model. |
 | O03 | 03 | Choose local or object storage adapters, import limits and dialect support. Demonstrate safe interrupted upload, restore and cleanup. |
 | O04 | 04 | Evaluate D004, execution isolation, DuckDB integration, packaging and license terms for broker, cache and dependencies. Test cancellation and resource caps. |
 | O05 | 05–06 | Decide operation versioning, ordering, timezone, rounding, schema evolution and graph compatibility using replay fixtures. |

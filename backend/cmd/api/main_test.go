@@ -60,7 +60,7 @@ func TestAPI(t *testing.T) {
 	defer ln.Close()
 
 	done := make(chan error, 1)
-	go func() { done <- serve(ctx, ln) }()
+	go func() { done <- serve(ctx, ln, nil) }()
 
 	client := &http.Client{Timeout: 3 * time.Second}
 	defer client.CloseIdleConnections()

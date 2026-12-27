@@ -6,6 +6,22 @@ The [OpenAPI document](../backend/openapi.json) owns the exact contract. `GET /h
 
 The probe is public on the local listener. It exposes no configuration, version or host details. See [D005](DECISIONS.md) for compatibility and [README](../README.md) for startup.
 
+## Implemented workspace API
+
+These paths require a migrated database. Use JSON bodies of up to 4096 bytes. Responses are marked no-store. Send the bearer token only to the trusted API in the Authorization header. Application errors use problem JSON with a stable code and request ID. [OpenAPI](../backend/openapi.json) defines response schemas.
+
+| Method and path | Behavior |
+| --- | --- |
+| POST /api/v1/sessions | Exchange a JSON key field for a session token. Invalid keys return 401. |
+| DELETE /api/v1/sessions/current | Revoke the bearer token. Repeated deletion returns 204 for a well-formed token. |
+| GET /api/v1/workspaces | List accessible workspace IDs, owners and roles, owned workspace first. |
+| GET or POST /api/v1/workspaces/{workspace}/projects | List projects or create with a name. Creation returns 201 with Location and ETag. |
+| GET, PATCH or DELETE /api/v1/workspaces/{workspace}/projects/{id} | Inspect, rename with a name, or permanently delete the scoped record. |
+
+Project names are trimmed and limited to 100 characters without controls. Invalid names return 422 and duplicate names return 409. Lists currently return all scoped metadata for small local deployments. Inaccessible workspaces and absent projects return 404. Reader mutations return 403. Invalid or expired sessions return 401.
+
+Send the current revision as a quoted decimal If-Match value for PATCH and DELETE. Missing, malformed and stale conditions return 428, 400 and 412 respectively. On conflict retrieve the latest project and review the local draft. Never retry automatically with a new revision.
+
 ## Proposed product API
 
 All resource, error and client conventions below apply to future product endpoints. Extend OpenAPI with their types, errors and examples before generating clients.

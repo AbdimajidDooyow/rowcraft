@@ -16,7 +16,7 @@ Resolve O01 (see [D005](DECISIONS.md)). Introduce a small Go API entry point wit
 
 ## 02 · Access and metadata foundation
 
-Resolve O02. Add the first PostgreSQL migrations, workspace and project access, identity boundary and corresponding minimal project UI. Covers F01, Q03 and Q04 in this slice.
+Resolve O02 (see [D006](DECISIONS.md)). Add the first PostgreSQL migrations, workspace and project access, identity boundary and corresponding minimal project UI. Covers F01, Q03 and Q04 in this slice.
 
 - Apply migrations from empty storage and upgrade a populated fixture. Two principals in different scopes cannot access each other's resources by list or ID. A reader cannot write.
 - Race two edits against one revision. Exactly one succeeds and the other receives a visible conflict. Verify sign-out or revocation behavior for the chosen identity mechanism.
