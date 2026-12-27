@@ -1,5 +1,15 @@
 # Project progress
 
+## 2026-12-27 · Phase 02 follow-up · Persistent local development
+
+[D008](DECISIONS.md) adds Docker Compose for PostgreSQL 17 and separates the persistent catalog from verification databases. See [setup](../README.md) and [operations](DEPLOYMENT.md). No additional product capabilities or later-phase services were added.
+
+On Docker Desktop for Windows, setup applied both migrations and provisioned the developer workspace. A project created through the restricted API retained its ID, name and revision across restart, forced container recreation and repeated setup. The probe was removed. A live Chrome check exercised sign-in, creation, rename, deletion and sign-out through Vite. The private file access check returned 403.
+
+With race detection enabled, `node scripts/dev.mjs check` passed builds, migration and access tests, browser tests and Go race checks. The test container and network were removed. The helper refused the persistent database before creating a schema, and a clean setup without the original passwords refused to initialize over the existing volume. Workflow lint, npm audit and govulncheck passed. Hosted verification is linked from the [workflow history](https://github.com/AbdimajidDooyow/rowcraft/actions/workflows/ci.yml).
+
+Phase 03 remains unstarted. Resolve O03 before file storage or imports.
+
 ## 2026-12-27 · Phase 02 complete · Access and metadata foundation
 
 **Delivered scope.** [D006 and D007](DECISIONS.md) resolve O02 and select persistence and testing conventions. Added transactional PostgreSQL migrations, operator provisioning and rotation, revocable sessions, workspace discovery and scoped project management. The React studio handles reader permissions and explicit conflict recovery. This demonstrates F01, Q03 and Q04 for projects and sessions only.

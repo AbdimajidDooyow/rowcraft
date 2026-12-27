@@ -27,6 +27,11 @@ func URL(t *testing.T) string {
 	if err != nil {
 		t.Fatal("test database unavailable")
 	}
+	var database string
+	if err := db.QueryRow(t.Context(), "SELECT current_database()").Scan(&database); err != nil || database == "rowcraft_dev" {
+		db.Close(t.Context())
+		t.Fatal("refusing to run tests against the development database or an unidentified database")
+	}
 	var b [12]byte
 	rand.Read(b[:])
 	schema := "test_" + hex.EncodeToString(b[:])

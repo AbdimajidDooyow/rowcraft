@@ -1,0 +1,53 @@
+name: rowcraft
+
+x-postgres: &postgres
+  image: postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d \"$$POSTGRES_DB\""]
+    interval: 3s
+    timeout: 3s
+    retries: 20
+    start_period: 5s
+
+services:
+  postgres:
+    <<: *postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: rowcraft_dev
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=scram-sha-256
+    secrets:
+      - postgres_password
+      - api_password
+    ports:
+      - "127.0.0.1:${ROWCRAFT_POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks: [development]
+
+  postgres-test:
+    <<: *postgres
+    profiles: [test]
+    environment:
+      POSTGRES_DB: rowcraft_test
+      POSTGRES_PASSWORD: ${ROWCRAFT_TEST_PASSWORD:-}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    ports:
+      - "127.0.0.1::5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    networks: [testing]
+
+volumes:
+  postgres_data:
+
+networks:
+  development:
+  testing:
+
+secrets:
+  postgres_password:
+    file: ./.local/postgres.password
+  api_password:
+    file: ./.local/api.password

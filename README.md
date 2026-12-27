@@ -6,9 +6,24 @@ Rowcraft is a free, open-source visual data engineering studio in development. I
 
 ## Local development
 
-Use Git, Node.js 22.14.0 with npm 10.9.2, Go 1.27.5 and PostgreSQL 17. This release targets local use on a trusted machine.
+Use Git, Node.js 22.14.0 with npm 10.9.2, Go 1.27.5 and Docker Compose v2 or later with a local Linux container engine. On Windows, start Docker Desktop and open a fresh terminal with Docker and Go on PATH. This release targets local use on a trusted machine.
 
-### Configure a workspace
+### Persistent setup with Compose
+
+Run from the repository root. The first command starts PostgreSQL 17, waits for health, runs migrations and provisions the `developer` workspace. The second starts the Go API on the host.
+
+```sh
+node scripts/dev.mjs setup
+node scripts/dev.mjs api
+```
+
+Start the studio in a second terminal as described below. Sign in using the contents of `.local/developer.key`. In PowerShell use `Get-Content -Raw .local/developer.key | Set-Clipboard` and clear the clipboard after pasting. Treat this key and both password files as private. Setup can be rerun without rotating credentials.
+
+Setup copies [.env.example](.env.example) to `.env` if absent. Default loopback ports are 55432 for PostgreSQL and 18080 for the API. Run `docker compose ps` to check health. Stop with `docker compose stop postgres` and resume with `node scripts/dev.mjs setup`. The named volume persists across restarts. **Never use `down -v` on a catalog you want to keep.** See [local operations](docs/DEPLOYMENT.md) for backups and recovery.
+
+Use `node scripts/dev.mjs admin` followed by an operator command such as `create bob` or `role developer bob reader`. This keeps the operator connection separate from the API's restricted role.
+
+### Alternative setup with existing PostgreSQL
 
 Create an empty database named `rowcraft` owned by a dedicated local PostgreSQL role. Set `ROWCRAFT_DATABASE_URL` in the backend terminal to its connection URL. For example, use `postgres://rowcraft@127.0.0.1:5432/rowcraft?sslmode=disable` with a local password file. Keep secrets outside source control. Restrict unencrypted connections to loopback. See [Database](docs/DATABASE.md) for permissions.
 
@@ -40,13 +55,13 @@ Open the local URL printed by Vite. Stop the server with Ctrl+C. Use `npm run ty
 
 Sign in with the generated key. The studio keeps the session in memory. Select **Sign out** to revoke it before closing the tab. Refreshing the page loses the local session but leaves the server token valid until expiry or revocation.
 
-Open [the health probe](http://127.0.0.1:8080/healthz) or run `curl http://127.0.0.1:8080/healthz`. Expect HTTP 200 and `{"status":"ok"}`. Stop with Ctrl+C.
+For the direct Go setup open [the default health probe](http://127.0.0.1:8080/healthz). Expect HTTP 200 and `{"status":"ok"}`. Stop with Ctrl+C.
 
-The API binds only to IPv4 loopback. The optional `ROWCRAFT_API_PORT` accepts one to five decimal digits from 0 to 65535. Zero selects a free port. Empty or invalid values fail at startup. Leave it unset for the [Vite proxy](frontend/vite.config.ts), which expects port 8080.
+With Compose setup, check [the local health probe](http://127.0.0.1:18080/healthz). The Go process binds only to IPv4 loopback. Direct `go run` uses 8080 unless you export `ROWCRAFT_API_PORT`. The [Vite proxy](frontend/vite.config.ts) reads the same port from the environment or root `.env`, falling back to 8080. Use a fixed port for the studio and restart both processes after changing ports.
 
 ### Verify
 
-Run `bash scripts/check.sh` in Bash or Git Bash from the root. For the full suite set `ROWCRAFT_TEST_DATABASE_URL` to a **separate disposable PostgreSQL database** first. Install Chrome and a compatible C compiler for browser and race tests. See [Testing](docs/TESTING.md).
+Run `node scripts/dev.mjs check` from the root with Docker, Bash (Git for Windows on Windows), Chrome and a compatible C compiler. This runs the shared suite against a separate temporary PostgreSQL instance. No development setup or keys are required. See [Testing](docs/TESTING.md) for direct checks.
 
 ## Repository guide
 

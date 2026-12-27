@@ -2,6 +2,8 @@
 
 ## Current local boundary
 
+For [Compose development](DEPLOYMENT.md), setup creates two independent random 32-byte database passwords and saves the developer key separately in the ignored .local directory. On creation the helper restricts the directory to the current Windows user and SYSTEM or uses mode 0700 on Unix. Check permissions yourself if supplying an existing directory. Compose mounts the database secrets into PostgreSQL. Only the restricted role URL goes to the API. The operator connection is for migrations and account administration. Host processes and Docker administrators remain trusted. Do not expose the listener, share the files or publish resolved environment dumps.
+
 [D006](DECISIONS.md) defines the initial trust and retention model. Only run the API and Vite on trusted loopback. The operator controls database access and is responsible for distributing keys outside logs and shell history. Operators should capture the one-time key output privately. Rotate a suspected exposed key immediately and verify previous sessions fail. The public process probe exposes no workspace information.
 
 Sign-in uses an independently generated 32-byte random key. The server creates a fresh 32-byte random session token on each successful exchange. SHA-256 digests stored in PostgreSQL are for high-entropy random values only. Never reuse this mechanism for user-chosen passwords. The server checks expiration and revocation on protected data operations. Logout removes only the submitted session. Credential rotation serializes against key exchange, updates the key and removes all sessions together.

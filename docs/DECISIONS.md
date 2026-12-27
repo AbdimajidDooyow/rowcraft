@@ -46,6 +46,12 @@ Use PostgreSQL 17 and pgx with a bounded pool. Prefer ordered embedded SQL and a
 
 Extend D005 with a test-only JSON Schema validator for live versioned responses, including error cases. Keep the original exact health compatibility test. Use playwright-core with installed Chrome for browser interaction checks against the real HTTP adapter and PostgreSQL. This avoids a second frontend test runner and a browser download in npm install.
 
+## D008 · Adopted · 2026-12-27 · Local PostgreSQL lifecycle
+
+Use [Compose](../compose.yaml) for the PostgreSQL 17 dependency and native Go and Vite processes for development. Pin the image digest, publish to loopback only and preserve development data in a named volume. Dedicated runtime credentials keep operator access out of the API. The Node helper uses existing tools without an additional package manager.
+
+CI and local verification use a different Compose project, network, generated password and ephemeral data directory per run. The database guard provides a second check against accidental use of rowcraft_dev. This avoids sharing a cluster with persistent development data at the cost of a short container startup per suite. Redis and RabbitMQ remain deferred.
+
 ## Open decisions
 
 | ID | Resolve by | Evidence needed |

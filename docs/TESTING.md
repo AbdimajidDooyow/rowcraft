@@ -2,13 +2,15 @@
 
 ## Current baseline
 
+For the complete Docker-backed suite, run `node scripts/dev.mjs check`. It starts a unique Compose project with only postgres-test, generates a disposable password, discovers a random loopback port and supplies the test URL to the existing checks. The container uses tmpfs and a separate network. The wrapper tears down the test project on completion or failure. If forcibly interrupted, identify only the matching rowcraft-check project with `docker compose ls` and remove it with `docker compose -p PROJECT --profile test down`.
+
 Run `bash scripts/check.sh` from the repository root using the [documented toolchain](../README.md). The [verification script](../scripts/check.sh) checks formatting, `go mod tidy -diff`, module integrity, the API build, vet and uncached Go tests. It runs the race detector when cgo is enabled and fails in CI if cgo is disabled. Use a compatible C compiler for race checks, such as LLVM-MinGW with `CC=clang` and `CGO_ENABLED=1` on Windows. Ordinary API builds have no C dependency.
 
 The same script runs `npm ci --no-audit --no-fund` and `npm run build`, which includes strict TypeScript checking. It writes ignored outputs under backend/bin and frontend/dist.
 
 ### Access and metadata gate
 
-Set `ROWCRAFT_TEST_DATABASE_URL` to a disposable PostgreSQL 17 database URL with schema creation privileges. Use a separate database from the development catalog. The [test helper](../backend/internal/testdb/testdb.go) creates a random schema per test, sets its search path and drops only that schema at cleanup. CI requires a test database. Without the URL the local script reports skipped integration coverage.
+For direct Bash or Go checks, set `ROWCRAFT_TEST_DATABASE_URL` to a disposable PostgreSQL 17 database URL with schema creation privileges. The [test helper](../backend/internal/testdb/testdb.go) checks the actual database name and refuses rowcraft_dev before creating any schema. It creates a random schema per test and drops only that schema at cleanup. Always provide a separate test instance, including when using custom database names. CI requires a test database. Without the URL the direct Bash script reports skipped integration coverage.
 
 - Run `bash scripts/check.sh` with Chrome installed. The built studio runs against a temporary Go HTTP test server. [Browser checks](../frontend/test/projects.mjs) cover keyboard sign-in, workspace selection, reader controls, two viewport widths, a stale edit with draft retention, deletion and sign-out.
 - From backend run `go test -v -count=1 ./internal/...` for migrations, constraints, authorization and response schemas. Test empty installation, upgrade after provisioning users and memberships, repeated migration and rollback after an intentional table collision. The API tests cover guessed IDs, reader denials, stale writes, role changes, session expiry, sign-out and key rotation.

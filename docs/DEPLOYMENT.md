@@ -1,10 +1,38 @@
 # Deployment plan
 
+## Local Compose operations
+
+[Compose](../compose.yaml) owns PostgreSQL only. Keep Go and Vite on the host for local iteration. [Setup](../scripts/dev.mjs) uses the existing admin command and [runtime grants](../scripts/dev-grants.sql). Run the [README commands](../README.md) from the root against a local Docker context. Use one development checkout per Compose project. The default project is rowcraft.
+
+| Resource | Purpose |
+| --- | --- |
+| rowcraft_postgres_data | Persistent PostgreSQL 17 data at /var/lib/postgresql/data |
+| rowcraft_development | Dedicated bridge network for local dependencies |
+| postgres | Database rowcraft_dev with loopback publishing and SCRAM authentication |
+| postgres-test | Opt-in test profile, random project and loopback port, separate network and memory-backed data directory |
+
+The image is pinned to the PostgreSQL 17.12 Bookworm digest in Compose. Review upstream patches and test an upgrade on a restored copy before changing the pin. Never attach the volume to a different PostgreSQL major version without a migration plan.
+
+### Start, verify and stop
+
+1. Run `node scripts/dev.mjs setup` before starting the API. Docker starts PostgreSQL on the configured loopback port, waits for TCP readiness and restarts it unless manually stopped. The migration and grant steps require authenticated access. The TCP probe alone cannot confirm schema state.
+2. Run `node scripts/dev.mjs api` and `npm run dev` in frontend in separate terminals. Confirm the health probe and sign in. After a port change rerun setup and restart both host processes.
+3. For a persistence check, create a temporary project, run `docker compose restart postgres` and then `docker compose up -d --wait postgres`. Refresh workspaces, verify the same revision and delete the probe. For a stronger check, recreate the container using `docker compose up -d --force-recreate --wait postgres`. Expect brief downtime.
+4. Stop the host processes with Ctrl+C. Use `docker compose stop postgres` or `docker compose down` without volume removal. Treat volume deletion and Docker volume pruning as destructive.
+
+### Backup and recovery
+
+The volume is not a backup. Before maintenance stop writes. Create a PostgreSQL custom-format backup with `pg_dump -Fc` as the operator, using a protected password file. Store the dump and credentials separately outside Git. Rehearse `pg_restore --exit-on-error --no-owner --no-acl` into an empty, isolated PostgreSQL 17 database. Compare migration, account and project counts and verify access before switching. Apply the runtime grants again on recovery.
+
+Keep the original ignored `.local` directory paired with the volume. Initial passwords only configure an empty cluster. Replacing files does not rotate PostgreSQL credentials. Restore missing files from secure storage before starting. For a lost developer sign-in key, use `node scripts/dev.mjs admin rotate developer` and store the new output privately as `.local/developer.key` in UTF-8. Rotation revokes existing sessions. Setup never rotates an existing key automatically.
+
+When later phases authorize additional services, give each its own health check, credentials and storage lifecycle. Join the development network only when needed. Keep disposable services on a separate test network. Do not publish ports beyond loopback.
+
 ## Current verification workflow
 
 The [GitHub Actions workflow](../.github/workflows/ci.yml) defines one Ubuntu job for pushes and pull requests. It uses commit-pinned actions, read-only contents access, no persisted checkout credential and a ten-minute timeout. It installs the toolchains and runs the [shared script](../scripts/check.sh) with race detection required. There is no publishing or deployment step. See [README](../README.md) for local commands.
 
-The job starts an ephemeral PostgreSQL 17 service on runner loopback. Trust authentication is confined to this isolated CI database with synthetic records. Never copy that setting to a persistent database. The browser suite uses the runner's Chrome. Migrations run in private test schemas. For local setup follow [Database](DATABASE.md). There are no production deployments or publishing steps.
+The job runs the same `node scripts/dev.mjs check` as local development. It starts only the password-protected test profile with synthetic records. The browser suite uses the runner's Chrome. Migrations run in private test schemas. There are no production deployments or publishing steps.
 
 Everything below is proposed.
 
