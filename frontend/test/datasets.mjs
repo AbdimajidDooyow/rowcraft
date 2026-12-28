@@ -3,6 +3,15 @@ import assert from 'node:assert/strict'
 export async function verifyDatasets(page) {
   const button = name => page.getByRole('button', { name, exact: true })
   const enter = name => button(name).press('Enter')
+  // Wait for the held request itself. Unrelated API traffic may never settle.
+  async function deliverDelayed(pattern, release) {
+    const pending = page.waitForResponse(pattern)
+    release()
+    const response = await pending
+    assert.equal(response.status(), 200)
+    await response.finished()
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  }
   const choose = async (name, csv) => {
     const [picker] = await Promise.all([page.waitForEvent('filechooser'), enter('Choose file')])
     await picker.setFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(csv) })
@@ -101,8 +110,7 @@ export async function verifyDatasets(page) {
   await versions.selectOption('2')
   await enter('Quality profile')
   await page.getByText('No profile yet').waitFor()
-  release()
-  await page.waitForLoadState('networkidle')
+  await deliverDelayed('**/versions/1/profiles', release)
   assert.equal(await page.getByText('Profile complete').count(), 0)
   await enter('Rows')
   await page.getByText('0099', { exact: true }).waitFor()
@@ -141,8 +149,7 @@ export async function verifyDatasets(page) {
   await pending
   await missing.selectOption('empty_to_null')
   await preview.waitFor()
-  resumeReview()
-  await page.waitForLoadState('networkidle')
+  await deliverDelayed('**/versions/1/review', resumeReview)
   assert.equal(await preview.getByText('Null', { exact: true }).count(), 2)
   await enter('+ Add step')
   await operation.last().selectOption('deduplicate')
