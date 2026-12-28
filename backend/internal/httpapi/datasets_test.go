@@ -1,0 +1,143 @@
+package httpapi
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"rowcraft/internal/studio"
+)
+
+func TestDatasetAPI(t *testing.T) {
+	ctx := t.Context()
+	store, mux := fixture(t)
+	validate := contract(t)
+	owner := func(name string) (string, string) {
+		key, err := store.Provision(ctx, name, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		token, err := store.SignIn(ctx, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ws, err := store.Workspaces(ctx, token)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := store.ChangeProject(ctx, token, ws[0].ID, studio.Change{Name: "private"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return token, "/workspaces/" + ws[0].ID + "/projects/" + p.ID + "/datasets"
+	}
+	a, path := owner("alice")
+	b, other := owner("bob")
+	data := "id,comment\n001,\"canary, line\n2\"\n002,\\N\n003,\n"
+	const key = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa"
+	payload := func(body, dataset string) studio.Import {
+		return studio.Import{Name: "orders", Filename: "orders.csv", Dataset: dataset, Checksum: fmt.Sprintf("%x", sha256.Sum256([]byte(body)))}
+	}
+	upload := func(token, endpoint, body, k string, in studio.Import, interrupted bool) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("POST", "/api/v1"+endpoint, strings.NewReader(body))
+		req.Header.Set("Content-Type", "text/csv")
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Idempotency-Key", k)
+		meta, _ := json.Marshal(in)
+		req.Header.Set("X-Import-Options", url.PathEscape(string(meta)))
+		if interrupted {
+			req.ContentLength += 12
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, req)
+		return w
+	}
+	check := func(method, endpoint string, w *httptest.ResponseRecorder, status int) {
+		t.Helper()
+		if w.Code != status {
+			t.Fatalf("%s expected %d got %d", method, status, w.Code)
+		}
+		if status >= 400 && strings.Contains(w.Body.String(), "canary") {
+			t.Fatal("cell leaked")
+		}
+		validate(method, endpoint, w)
+	}
+	list := func(token string, status, n int) {
+		w := request(mux, "GET", path, token, "", "")
+		check("GET", path, w, status)
+		if status == 200 {
+			var items []studio.Version
+			if json.Unmarshal(w.Body.Bytes(), &items) != nil || len(items) != n {
+				t.Fatal("unexpected version count")
+			}
+		}
+	}
+	in := payload(data, "")
+	check("POST", path+"/inspect", upload(a, path+"/inspect", data, key, in, false), 200)
+	check("POST", path, upload(b, path, data, key, in, false), 404)
+	check("POST", path, upload(a, path, data, key, in, true), 400)
+	check("POST", path, upload(a, path, data+"x", key, in, false), 422)
+	check("POST", path, upload(a, path, strings.Repeat("x", studio.MaxCSVBytes+1), key, in, false), 413)
+	invalid := "id,n\ncanary"
+	w := upload(a, path, invalid, key, payload(invalid, ""), false)
+	check("POST", path, w, 422)
+	if w.Header().Get("X-CSV-Line") != "2" {
+		t.Fatal("missing line")
+	}
+	list(a, 200, 0)
+	start := make(chan struct{})
+	responses := make(chan *httptest.ResponseRecorder, 2)
+	for range 2 {
+		go func() { <-start; responses <- upload(a, path, data, key, in, false) }()
+	}
+	close(start)
+	var v studio.Version
+	for range 2 {
+		w := <-responses
+		check("POST", path, w, 201)
+		if json.Unmarshal(w.Body.Bytes(), &v) != nil || v.Version != 1 {
+			t.Fatal("retry failed")
+		}
+	}
+	list(a, 200, 1)
+	list(b, 404, 0)
+	next := "id,comment\n004,new"
+	replacement := payload(next, v.Dataset)
+	check("POST", path, upload(a, path, next, key, replacement, false), 409)
+	const key2 = "bbbbbbbb-bbbb-4bbb-abbb-bbbbbbbbbbbb"
+	check("POST", other, upload(b, other, next, key2, replacement, false), 404)
+	check("POST", path, upload(a, path, next, key2, replacement, false), 201)
+	list(a, 200, 2)
+	view := func(token, base string, n, status int) studio.Page {
+		endpoint := fmt.Sprintf("%s/%s/versions/%d/preview", base, v.Dataset, n)
+		w := request(mux, "POST", endpoint, token, `{"limit":10}`, "")
+		check("POST", endpoint, w, status)
+		var p studio.Page
+		if status == 200 && json.Unmarshal(w.Body.Bytes(), &p) != nil {
+			t.Fatal("bad page")
+		}
+		return p
+	}
+	old := view(a, path, 1, 200)
+	if *old.Rows[0].Values[0] != "001" || *old.Rows[0].Values[1] != "canary, line\n2" || old.Rows[1].Values[1] != nil || *old.Rows[2].Values[1] != "" {
+		t.Fatal("version contents changed")
+	}
+	if *view(a, path, 2, 200).Rows[0].Values[0] != "004" {
+		t.Fatal("wrong replacement")
+	}
+	view(b, path, 1, 404)
+	view(b, other, 1, 404)
+	if err := store.SetRole(ctx, "alice", "bob", "reader"); err != nil {
+		t.Fatal(err)
+	}
+	view(b, path, 1, 200)
+	check("POST", path, upload(b, path, next, key2, replacement, false), 403)
+	if err := store.SetRole(ctx, "alice", "bob", "none"); err != nil {
+		t.Fatal(err)
+	}
+	view(b, path, 1, 404)
+}

@@ -37,6 +37,9 @@ func contract(t *testing.T) func(method, path string, w *httptest.ResponseRecord
 		if len(parts) > 4 {
 			parts[4] = "{id}"
 		}
+		if len(parts) == 10 && parts[7] == "versions" {
+			parts[6], parts[8] = "{dataset}", "{version}"
+		}
 		route := "/api/v1" + strings.Join(parts, "/")
 		node := any(doc)
 		for _, key := range []string{"paths", route, strings.ToLower(method), "responses", strconv.Itoa(w.Code)} {

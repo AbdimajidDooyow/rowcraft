@@ -8,6 +8,8 @@ The [HTTP adapter](../backend/internal/httpapi/routes.go) owns credentials in tr
 
 The [React client](../frontend/src/App.tsx) holds its token in memory. The Vite proxy forwards same-origin API requests to the local Go process. Changing workspaces remounts the project view to isolate drafts and pending responses.
 
+The [dataset adapter](../backend/internal/httpapi/datasets.go) authorizes project access before consuming a bounded CSV body. It shares two slots across inspection, import and preview. [CSV inspection](../backend/internal/studio/csv.go) and [preview](../backend/internal/studio/preview.go) run synchronously. The [catalog](../backend/internal/studio/datasets.go) rechecks authorization for the transactional append. PostgreSQL owns the entire source in this phase. The browser displays the server's sample, schema and page, retaining the selected file for explicit retry. No worker or separate object service is involved.
+
 The rest of this document describes the proposed target. Introduce packages and processes only when their first use case arrives.
 
 ## Responsibilities

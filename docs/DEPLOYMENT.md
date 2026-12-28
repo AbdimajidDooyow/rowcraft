@@ -26,6 +26,12 @@ The volume is not a backup. Before maintenance stop writes. Create a PostgreSQL 
 
 Keep the original ignored `.local` directory paired with the volume. Initial passwords only configure an empty cluster. Replacing files does not rotate PostgreSQL credentials. Restore missing files from secure storage before starting. For a lost developer sign-in key, use `node scripts/dev.mjs admin rotate developer` and store the new output privately as `.local/developer.key` in UTF-8. Rotation revokes existing sessions. Setup never rotates an existing key automatically.
 
+### Phase 03 upgrade
+
+Back up the existing database. Rerun `node scripts/dev.mjs setup` to apply 003 and the new SELECT and INSERT grants, then restart the Go API. Existing projects and workspaces are untouched. The original CSV bytes reside in the same database and named volume. Allow for database and backup growth with every retained version. Keep the additive tables intact if reverting application code.
+
+In an isolated restore, confirm every version's byte count and compare `encode(sha256(source),'hex')` with checksum and the original file's independently recorded digest. Verify that earlier versions can be previewed and that a reader still cannot write. Do not connect integration tests to the development catalog. A restore includes session state, so revoke restored sessions before returning a recovered service to users.
+
 When later phases authorize additional services, give each its own health check, credentials and storage lifecycle. Join the development network only when needed. Keep disposable services on a separate test network. Do not publish ports beyond loopback.
 
 ## Current verification workflow

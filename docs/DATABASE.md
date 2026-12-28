@@ -6,6 +6,14 @@ PostgreSQL 17 is the tested target. [001_access](../backend/internal/studio/migr
 
 [002_projects](../backend/internal/studio/migrations/002_projects.sql) adds projects. The primary key pairs workspace and project UUIDs. Names are unique within each workspace. Revisions start at one. The API locks the session and any required membership for shared access during project operations. It locks the scoped project for update before comparing the submitted revision. After a competing commit, a waiting writer sees the new revision and fails with 412. Membership removal and sign-out wait for existing shared locks before taking effect.
 
+### Dataset ownership and retention
+
+[003_datasets](../backend/internal/studio/migrations/003_datasets.sql) adds datasets and dataset_versions. Composite foreign keys preserve the workspace and project through both relationships. The source identity is a dataset UUID and monotonically increasing version within this scope. Names are unique within a project. Source bytes, SHA-256, parsed column names and types, delimiter, null policy, dimensions, submitting principal, original display filename and creation time are recorded together. See [D009](DECISIONS.md) for the storage trade-off.
+
+The API role receives SELECT and INSERT only on these tables. A PostgreSQL check validates SHA-256 on insertion. A preview recomputes the hash and checks the parsed count and columns against the snapshot before serving rows. Inspecting a file writes nothing. The publication transaction reauthorizes, locks the project, resolves the request UUID for this user and scope, then allocates the version and advances the project revision exactly once. This also prevents a stale project deletion from silently discarding a recent import.
+
+The request digest includes the verified source hash, parse choices, name and replacement target. Replaying identical inputs returns the original version. Retry records live with their versions. A failed transaction rolls back both source and metadata. Confirmed deletion of the enclosing project cascades to both tables. Existing backup copies follow the operator's retention policy.
+
 ### Operator procedure
 
 See [README](../README.md) for commands. Use a dedicated database and trusted schema with no other writers. Keep ownership and DDL privileges with the operator. For a separate runtime role grant schema usage, SELECT on principals, sessions, workspaces, memberships and projects, INSERT and DELETE on sessions and projects, and UPDATE on project name and revision. For locking reads include column-level UPDATE on principals.username, memberships.role and sessions.digest. Never distribute database credentials to studio users.
@@ -14,7 +22,7 @@ The [migration runner](../backend/internal/studio/database.go) serializes upgrad
 
 ## Proposed extensions
 
-Only the access and project tables above exist. The model below also covers future storage. Resolve [open decisions](DECISIONS.md) on storage and dispatch before implementing them.
+The model below describes future storage, processing and lineage beyond the implemented tables above. Resolve [open decisions](DECISIONS.md) before introducing distributed execution.
 
 ## Logical relationships
 

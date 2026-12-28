@@ -13,6 +13,7 @@ GRANT CONNECT ON DATABASE rowcraft_dev TO rowcraft_api;
 GRANT USAGE ON SCHEMA public TO rowcraft_api;
 GRANT SELECT ON principals, workspaces, sessions, memberships, projects TO rowcraft_api;
 GRANT INSERT, DELETE ON sessions, projects TO rowcraft_api;
+GRANT SELECT, INSERT ON datasets, dataset_versions TO rowcraft_api;
 GRANT UPDATE (name, revision) ON projects TO rowcraft_api;
 -- FOR SHARE requires UPDATE privilege on at least one column.
 GRANT UPDATE (username) ON principals TO rowcraft_api;

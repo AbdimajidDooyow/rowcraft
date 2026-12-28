@@ -1,0 +1,100 @@
+import { useEffect, useState } from 'react'
+import { ApiError, message, request } from '../api'
+import { size, type Page, type Values, type Version } from './csv'
+
+export function Cells({ values }: { values: Values }) {
+  return values.map((value, i) => <td key={i}>{value === null
+    ? <span className="marker">Null</span> : value === ''
+      ? <span className="marker blank">Empty</span> : value}</td>)
+}
+
+type Props = {
+  path: string; token: string; versions: Version[]; version: Version
+  select: (version: Version) => void; expired: (e: unknown) => void
+}
+
+export function Explorer({ path, token, version, versions, select, expired }: Props) {
+  const [query, setQuery] = useState({ offset: 0, limit: 10, sort: null as number | null, desc: false, search: '' })
+  const [filter, setFilter] = useState('')
+  const [page, setPage] = useState<Page>()
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(true)
+  const url = path + '/' + version.dataset + '/versions/' + version.version + '/preview'
+  const { offset, limit, sort, desc, search } = query
+  useEffect(() => {
+    let current = true
+    setBusy(true)
+    setError('')
+    request<Page>(url, token, 'POST', query).then(result => {
+      if (current) setPage(result)
+    }).catch(e => {
+      if (!current) return
+      setPage(undefined)
+      if (e instanceof ApiError && e.status === 401) expired(e)
+      else setError(message(e))
+    }).finally(() => { if (current) setBusy(false) })
+    return () => { current = false }
+  }, [url, token, query])
+
+  function update(change: Partial<typeof query>) {
+    setQuery({ ...query, offset: 0, ...change })
+  }
+
+  return <section className="explorer" aria-label="Dataset explorer">
+    <div className="dataset-title">
+      <h2>{version.name}</h2>
+      <select aria-label="Dataset version" value={version.version}
+        onChange={e => select(versions.find(v => v.version === Number(e.target.value))!)}>
+        {versions.map((v, i) => <option key={v.version} value={v.version}>
+          Version {v.version}{i === 0 && ' · Latest'}
+        </option>)}
+      </select>
+    </div>
+    <p className="facts">{version.count.toLocaleString()} rows · {version.width} columns · {size(version.bytes)}</p>
+    <details className="source">
+      <summary>Source details</summary>
+      <p>{version.filename} · {new Date(version.createdAt).toLocaleString()}</p>
+      <p>UTF-8 · {version.dialect} · {version.literalNull ? 'No null marker' : 'Null marker: \\N'}</p>
+      <p>SHA-256 <code>{version.checksum}</code></p>
+    </details>
+    <form className="filter" role="search" onSubmit={e => { e.preventDefault(); update({ search: filter }) }}>
+      <input type="search" aria-label="Filter rows" placeholder="Find text in any column" maxLength={128}
+        value={filter} onChange={e => setFilter(e.target.value)} />
+      <button className="secondary">Filter</button>
+      {(search || sort !== null) && <button type="button" className="link"
+        onClick={() => { setFilter(''); update({ search: '', sort: null, desc: false }) }}>Reset</button>}
+    </form>
+    {error && <p role="alert">{error} <button className="secondary" onClick={() => update({ offset })}>Retry</button></p>}
+    {busy && <p role="status" className="loading">Loading rows…</p>}
+    {page && <div aria-busy={busy}>
+      <div className="grid-scroll" tabIndex={0} role="region" aria-label="Scrollable data table">
+        <table aria-label={version.name + ' version ' + version.version}>
+          <thead><tr><th scope="col">Row</th>
+            {page.columns.map((column, i) => <th scope="col" key={i}
+              aria-sort={sort === i ? desc ? 'descending' : 'ascending' : 'none'}>
+              <button className="sort" onClick={() => update({ sort: i, desc: sort === i && !desc })}>
+                {column.name} <span aria-hidden="true">{sort !== i ? '↕' : desc ? '↓' : '↑'}</span>
+                <small>{column.type}</small>
+              </button>
+            </th>)}
+          </tr></thead>
+          <tbody>{page.rows.map(row => <tr key={row.number}>
+            <th scope="row">{row.number}</th><Cells values={row.values} />
+          </tr>)}</tbody>
+        </table>
+      </div>
+      {!page.total && <p className="no-match">No matching rows. Try another filter.</p>}
+      <footer className="pager">
+        <span aria-live="polite">{page.total ? offset + 1 : 0}–{Math.min(offset + limit, page.total)} of {page.total} rows</span>
+        <label>Per page <select value={limit} onChange={e => update({ limit: Number(e.target.value) })}>
+          {[10, 25, 50].map(n => <option key={n}>{n}</option>)}
+        </select></label>
+        <div className="actions">
+          <button className="secondary" disabled={busy || !offset} onClick={() => update({ offset: offset - limit })}>Previous</button>
+          <button className="secondary" disabled={busy || offset + limit >= page.total}
+            onClick={() => update({ offset: offset + limit })}>Next</button>
+        </div>
+      </footer>
+    </div>}
+  </section>
+}

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
+import { verifyDatasets } from './datasets.mjs'
 
 const server = await preview({
   preview: { host: '127.0.0.1', port: 0, proxy: { '/api': process.env.TEST_API } },
@@ -49,6 +50,7 @@ try {
   await button(second, 'Delete').click()
   await button(second, 'Confirm deletion').click()
   await second.getByText('No projects yet').waitFor()
+  await verifyDatasets(second)
   await button(second, 'Sign out').click()
   await button(second, 'Sign in').waitFor()
   assert.equal(await second.evaluate(() => localStorage.length + sessionStorage.length), 0)

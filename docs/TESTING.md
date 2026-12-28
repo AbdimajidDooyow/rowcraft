@@ -17,6 +17,38 @@ For direct Bash or Go checks, set `ROWCRAFT_TEST_DATABASE_URL` to a disposable P
 - Run `go test -race -count=10 -run TestAccess ./internal/httpapi` to repeat competing edits and check that exactly one returns 200, the other returns 412 and the revision advances once.
 - For dependency changes run `npm audit` from frontend and `govulncheck ./...` from backend. Inspect the staged diff for credentials and test data. When changing operator commands, smoke-test the compiled binaries with disposable credentials and inspect log output for leaks.
 
+### Manual CSV walkthrough
+
+1. Start the [local studio](../README.md), sign in with the developer key, and create a **new** project for this exercise. Open datasets. Save the block below as UTF-8 `orders.csv`.
+
+```csv
+order_id,region,amount,note
+0012,North,10.50,"First line
+Second line"
+0013,West,2.00,\N
+0014,North,2.00,""
+0015,East,4.75,"Box, blue"
+0016,West,3.00,Ready
+0017,North,3.00,Ready
+0018,East,3.00,Ready
+0019,West,3.00,Ready
+0020,East,3.00,Ready
+0021,North,3.00,Ready
+0022,East,3.00,Ready
+0023,West,3.00,Ready
+```
+
+2. Tab to **Choose file**, press Enter and select the CSV. Activate **Inspect CSV**. Expect 12 rows, four columns, a five-row sample, text IDs and decimal amounts. Cancel once and confirm no dataset appeared. Repeat and confirm import.
+3. Check that 0012 retains both zeros, the first note has a line break, the next two notes show Null and Empty, and Box, blue occupies one cell. Inspect the filename and checksum in Source details. Optionally compare with `Get-FileHash .\orders.csv -Algorithm SHA256`.
+4. Sort amount ascending. The tied 2.00 entries retain their source order. Then sort region ascending. With ten rows per page, use Next and Previous and check that the West ties span pages without repeats. Filter by North and expect four records. Reset.
+5. Save another copy with 10.50 changed to 12.50 and append `0024,East,9.99,Added`. Use **Replace CSV**, drop that copy, inspect and save. Switch between versions. Expect v1 with 12 rows and v2 with 13. Select v1 again to verify the original amount.
+6. Try a copy missing the last field on line 2 of a simple two-line CSV. Expect a line-specific message and no extra version. Try a file over 4 MiB. To exercise retry, go offline in the browser after inspection, confirm, reconnect and confirm the unchanged form again. Check the version list before resubmitting after a reload.
+7. A reader should see versions without import controls. Delete only the exercise project if cleanup is desired. The confirmation covers all its versions.
+
+### Automated CSV gate
+
+Run `node scripts/dev.mjs check`. The [browser flow](../frontend/test/datasets.mjs) simulates a dropped acknowledgement after the server committed and retries the same form. It checks keyboard operation, invalid rows, ties across three pages, filtering, drag-and-drop replacement, version switching and narrow layouts. Store and HTTP tests verify limits, cross-scope access, reader denial, transactional cleanup, schema checks and exact original bytes. Use a disposable database to repeat the [restore drill](DEPLOYMENT.md).
+
 ### Process health gate
 
 - From backend, run `go test -v -count=1 ./cmd/api`. The tests bind a real ephemeral IPv4 loopback port, check the HTTP status, media type and exact JSON value against [OpenAPI](../backend/openapi.json), exercise 404 and 405 responses and require the listener to stop within five seconds of cancellation.

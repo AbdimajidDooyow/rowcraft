@@ -26,6 +26,7 @@ func Register(mux *http.ServeMux, store *studio.Store) {
 	routes.HandleFunc("DELETE /api/v1/sessions/current", a.logout)
 	routes.HandleFunc("GET /api/v1/workspaces", a.workspaces)
 	const projects = "/api/v1/workspaces/{workspace}/projects"
+	a.datasets(routes, projects+"/{id}/datasets")
 	routes.HandleFunc("GET "+projects, a.projects)
 	routes.HandleFunc("GET "+projects+"/{id}", a.projects)
 	routes.HandleFunc("POST "+projects, a.change)

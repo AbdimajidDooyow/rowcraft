@@ -22,6 +22,27 @@ Project names are trimmed and limited to 100 characters without controls. Invali
 
 Send the current revision as a quoted decimal If-Match value for PATCH and DELETE. Missing, malformed and stale conditions return 428, 400 and 412 respectively. On conflict retrieve the latest project and review the local draft. Never retry automatically with a new revision.
 
+## CSV import and exploration
+
+The [contract](../backend/openapi.json) uses the base path `/api/v1/workspaces/{workspace}/projects/{id}/datasets`. All calls require a session. Keep bearer tokens, filenames, filters, upload headers and responses out of logs.
+
+| Request relative to the base | Behavior |
+| --- | --- |
+| GET base | Authorized version metadata, ordered by dataset name then newest version first. Includes source filename, timestamp, dimensions, parsing settings and SHA-256. |
+| POST /inspect | Send raw `text/csv` bytes with X-Import-Options set to percent-encoded JSON. Returns dimensions, detected dialect, typed columns, SHA-256 and up to five sample rows. Saves nothing. |
+| POST base | Send the same bytes with an Idempotency-Key UUID and the completed options. A new dataset name creates v1. Supplying an existing dataset UUID and its name appends a version. A successful submission or identical replay returns 201. |
+| POST /{dataset}/versions/{version}/preview | Send JSON with limit (1–50), zero-based offset, optional zero-based sort column, desc boolean and search text. Returns columns, rows with one-based source record numbers and the total after filtering. |
+
+An inspection options example before percent encoding is `{"dialect":"auto","literalNull":false}`. Allowed dialects are auto, comma, tab and semicolon. Detection chooses the widest parsed header on the first physical line, preferring comma on ties. Override ambiguous results before confirmation. To publish, use the detected dialect, add name, filename ending in .csv, checksum from inspection, optional dataset for replacement and optional text array of zero-based column indexes to force to text. The decoded options limit is 4096 bytes. A retry must keep the same key, bytes and options. An incompatible replay conflicts with 409.
+
+### CSV limits and semantics
+
+- Accept up to 4 MiB of UTF-8, optional BOM, LF or CRLF, one non-empty unique header, 1–50,000 records, at most 128 columns and 400,000 data cells. Headers are limited to 256 bytes per name and reject controls or names duplicated after trimming. A field may contain up to 16 KiB. A malformed record rejects the entire import. Where available, X-CSV-Line identifies the physical line for a 422. Oversize requests return 413 and capacity exhaustion returns 429.
+- Double quotes delimit fields. Use doubled quotes for embedded quotes. Quoted delimiters and multiline fields are allowed. Empty physical lines outside records are skipped. Preview normalizes CRLF to LF while the original byte sequence stays intact.
+- Only the exact decoded value `\N` maps to JSON null by default, including when quoted. With literalNull enabled it stays text. Quoted and unquoted empty fields are empty strings. Literal NULL and spaces stay text.
+- Inference considers all nonempty, non-null values. Lowercase true/false, valid YYYY-MM-DD dates, signed base-ten integers and decimals without plus signs, exponents or padded whole parts are recognized. Numeric recognition stops at 64 characters. Mixed integers and decimals widen to decimal. Incompatible or unobserved values default to text. Row values are always strings or null.
+- Search is a case-insensitive substring across non-null fields. Sort uses exact numeric comparison or lexical order. Empty strings sort before nonempty values ascending. Nulls are always last. Equal values keep source order. Fixed versions and source ordinals make offset paging deterministic. Change the offset back to zero when changing sort or filter.
+
 ## Proposed product API
 
 All resource, error and client conventions below apply to future product endpoints. Extend OpenAPI with their types, errors and examples before generating clients.

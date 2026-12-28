@@ -1,5 +1,15 @@
 # Project progress
 
+## 2026-12-28 · Phase 03 complete · Import and exploration
+
+[D009](DECISIONS.md) resolves O03. Implemented F02 and F03 for bounded UTF-8 CSV, F09 for immutable source history, and the keyboard import and preview path of Q05. The [studio walkthrough](TESTING.md#manual-csv-walkthrough) covers the import form, validation, sample, sorting, filters, paging, replacement and old-version retrieval. The [contract](API.md#csv-import-and-exploration) defines limits, null handling and retry behavior.
+
+**Verification.** On Windows with Docker Desktop and PostgreSQL 17.12, `CI=true node scripts/dev.mjs check` passed in a clean copy with Chrome and the race detector enabled. This covered migration from a populated project, original bytes, malformed records, size and shape limits, interrupted uploads, concurrent retries, workspace and role denials, integrity checks and cascade cleanup. Chrome exercised keyboard selection, a lost response after commit, tied values across three pages, filtering, drag-and-drop replacement and both versions. Desktop and narrow layouts were inspected. actionlint, npm audit and govulncheck passed.
+
+A separate PostgreSQL dump and restore preserved the exact source bytes, preview results and reader denial. The existing local catalog was backed up before applying 003. Existing project, workspace and principal records matched before and after migration. The running Vite and Go processes passed the walkthrough with the restricted database role in a temporary project. Only that exercise project was removed.
+
+**Limits.** Files are inspected and sent again for confirmation. A retry restarts transfer and reuses the same submission key while the form remains open. A reload requires signing back in and checking version history. Each page verifies and parses the bounded source again. There is no chunk resume, profiling, background execution, bulk object storage or derived lineage. Next is [Phase 04](ROADMAP.md), beginning with O04 when assigned.
+
 ## 2026-12-27 · Phase 02 follow-up · Persistent local development
 
 [D008](DECISIONS.md) adds Docker Compose for PostgreSQL 17 and separates the persistent catalog from verification databases. See [setup](../README.md) and [operations](DEPLOYMENT.md). No additional product capabilities or later-phase services were added.

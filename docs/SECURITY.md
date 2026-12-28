@@ -19,6 +19,12 @@ The client sends explicit bearer authorization with cookies omitted and redirect
 | An edit silently overwrites another | The server compares the revision while holding the row lock. A 412 preserves the browser draft for explicit review. |
 | A session token is copied | A stolen bearer can be replayed until expiry or revocation. Sign out before closing. Refresh only clears the in-memory copy. The studio renders names as React text. |
 
+### Local CSV boundary
+
+Treat all uploads as untrusted. Only an owner or editor may inspect or submit. Reject missing, inactive or out-of-scope credentials, validate the display filename and never open it as a path. The API accepts bounded, uncompressed UTF-8 CSV. It does not evaluate formulas, execute code or fetch URLs. React uses text rendering. Validation failures identify a rule and physical line where possible without reflecting fields. Keep source names, bodies, filters, samples and authorization headers out of diagnostics.
+
+Reader access is resolved on every list and version request. The project and workspace must match even for a known dataset UUID. Confirmed bytes are checked on write and on preview. If verification fails, stop relying on the affected version and restore an independently verified backup into isolation. Checksums detect corruption and do not establish trust against a privileged operator. Protect the volume and backups as private data.
+
 This release does not provide public hosting, login throttling, centralized auditing or hardened tenant isolation from the database operator. Resolve those requirements and transport security before expanding the trust boundary.
 
 The additional controls and review scenarios below are proposals for future capabilities.

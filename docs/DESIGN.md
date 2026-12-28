@@ -4,6 +4,12 @@
 
 Sign in with a private key, then select a workspace by owner. A role label explains access. Readers see project names and revisions. Editors and owners can create, rename or explicitly confirm permanent deletion. On a conflict, Load latest fetches the new revision and keeps the draft for review. Saving or deleting then requires a separate confirmation. Refresh workspaces updates grants and discards the active draft. Sign out requests server revocation.
 
+### Dataset workspace
+
+Open datasets keeps the project visible. The dataset navigator shows the latest version per source, while the explorer pins an explicit version. A narrow screen moves navigation above the table and keeps wide content inside a focusable scroll region. Column buttons expose direction via aria-sort. Null and empty badges use text. Row numbers identify source records even after filtering or sorting.
+
+File selection and drop converge on the same two-step form. Inspection displays the first five records and full-file inferred types. A column can be kept as text. Changing dialect or null policy invalidates the sample. Byte progress is separate from server validation and publication. Stop transfer aborts the network request. If a response was lost, repeat confirmation without editing to reuse the key. Cancel discards the draft. Reopen the project to check the catalog after an uncertain save.
+
 The remaining interaction model is proposed for future [product journeys](PRODUCT.md). Add UI libraries when a specific interaction needs them.
 
 ## Workspace

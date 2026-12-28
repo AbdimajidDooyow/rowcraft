@@ -2,7 +2,13 @@
 
 Rowcraft is a free, open-source visual data engineering studio in development. Its central workflow will let users turn data cleanup and analysis into reusable visual pipelines. Core functionality must be usable without paid APIs or commercial subscriptions.
 
-**Phase 02** supports sign-in, scoped workspaces and project management. Owners and editors can create, rename and delete projects. Readers can view them. Dataset processing and pipeline editing remain planned. See [current progress](docs/PROGRESS.md).
+**Phase 03** adds bounded CSV import, schema inspection, immutable versions and a searchable, sortable explorer. Owners and editors can import and replace. Readers can browse authorized versions. Profiling, workers and pipelines remain planned. See [current progress](docs/PROGRESS.md).
+
+### Explore a CSV
+
+After upgrading, rerun `node scripts/dev.mjs setup` and restart the API. Sign in, create a project and choose **Open datasets**. Drop a UTF-8 CSV with a header into the import area or use **Choose file**. Inspect the sample, confirm the delimiter and types, then confirm import. Use **Replace CSV** to append a version. The [manual walkthrough](docs/TESTING.md#manual-csv-walkthrough) includes a sample, expected results and recovery steps.
+
+The synchronous ceiling is 4 MiB. Read [CSV limits and semantics](docs/API.md#csv-import-and-exploration) before importing. Deleting a project permanently deletes all its source versions.
 
 ## Local development
 

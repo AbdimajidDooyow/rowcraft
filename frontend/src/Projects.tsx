@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError, message, request, type Project, type Workspace } from './api'
+import { Datasets } from './datasets/Datasets'
 
 type Props = { workspace: Workspace; token: string; expired: (error: unknown) => void }
 type Draft = { project?: Project; name: string; deleting?: boolean; conflict?: boolean }
@@ -11,6 +12,7 @@ export function Projects({ workspace, token, expired }: Props) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const canWrite = workspace.role !== 'reader'
+  const [opened, setOpened] = useState<Project>()
 
   function failed(e: unknown) {
     if (e instanceof ApiError && e.status === 401) expired(e)
@@ -18,12 +20,13 @@ export function Projects({ workspace, token, expired }: Props) {
   }
 
   useEffect(() => {
+    if (opened) return
     let active = true
     request<Project[]>(path, token)
       .then(list => { if (active) setItems(list) })
       .catch(e => { if (active) failed(e) })
     return () => { active = false }
-  }, [path, token])
+  }, [path, token, opened])
 
   function edit(next?: Draft) {
     setError('')
@@ -65,6 +68,10 @@ export function Projects({ workspace, token, expired }: Props) {
     }
   }
 
+  if (opened) return <Datasets project={opened} token={token} canWrite={canWrite}
+    path={path + '/' + opened.id + '/datasets'} expired={expired}
+    back={() => { setItems(undefined); setOpened(undefined) }} />
+
   return <section>
     <div className="heading">
       <h1>Projects</h1>
@@ -72,6 +79,7 @@ export function Projects({ workspace, token, expired }: Props) {
     </div>
     {draft && <form className="editor" onSubmit={save}>
       {draft.project && <p>{draft.deleting ? 'Permanently delete' : 'Renaming'} <strong>{draft.project.name}</strong> · Revision {draft.project.revision}</p>}
+      {draft.deleting && <p role="alert">This removes every dataset and source version in the project. This cannot be undone.</p>}
       {!draft.deleting && <>
         <label htmlFor="name">Project name</label>
         <input id="name" maxLength={100} required autoFocus disabled={busy}
@@ -92,10 +100,13 @@ export function Projects({ workspace, token, expired }: Props) {
     </div>}
     <ul>{items?.map(project => <li key={project.id}>
       <div><strong>{project.name}</strong><small>Revision {project.revision}</small></div>
-      {canWrite && <div className="actions">
-        <button className="secondary" disabled={!!draft} onClick={() => edit({ project, name: project.name })}>Rename</button>
-        <button className="link danger" disabled={!!draft} onClick={() => edit({ project, name: project.name, deleting: true })}>Delete</button>
-      </div>}
+      <div className="actions">
+        <button disabled={!!draft} onClick={() => { setError(''); setOpened(project) }}>Open datasets</button>
+        {canWrite && <>
+          <button className="secondary" disabled={!!draft} onClick={() => edit({ project, name: project.name })}>Rename</button>
+          <button className="link danger" disabled={!!draft} onClick={() => edit({ project, name: project.name, deleting: true })}>Delete</button>
+        </>}
+      </div>
     </li>)}</ul>
   </section>
 }

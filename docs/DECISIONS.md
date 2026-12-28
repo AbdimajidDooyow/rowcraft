@@ -52,11 +52,18 @@ Use [Compose](../compose.yaml) for the PostgreSQL 17 dependency and native Go an
 
 CI and local verification use a different Compose project, network, generated password and ephemeral data directory per run. The database guard provides a second check against accidental use of rowcraft_dev. This avoids sharing a cluster with persistent development data at the cost of a short container startup per suite. Redis and RabbitMQ remain deferred.
 
+## D009 · Adopted · 2026-12-28 · Bounded CSV source versions
+
+Resolves O03 before implementation. For this synchronous slice store the exact original bytes in PostgreSQL bytea with the version, scoped by workspace and project. The existing private named volume and database backup cover both. This deliberately defers D004's separate bulk storage until workloads justify it. No client paths, public file server or external bucket. Limit each upload to 4 MiB, 50,000 data rows, 128 columns, 400,000 cells, 16 KiB per field and two concurrent CSV operations per API process. Revisit storage and budgets before increasing limits.
+
+Inspect a complete UTF-8 CSV in bounded memory, show inferred schema and sample before confirmation, and validate the original again on commit. Support a UTF-8 BOM, a required unique header, comma, semicolon or tab, standard doubled quotes and quoted multiline fields. Ignore blank physical lines outside records. Empty fields remain empty strings. By default only the exact decoded marker `\N` means null, including when quoted. Allow disabling that marker. Preserve identifier padding and raw strings. Inferred types guide comparison only. Permit forcing columns to text.
+
+The client confirms the inspected digest and submits a unique retry key. Publication appends under a scoped project lock with a database checksum constraint. Retry the same request after a lost response. No partial uploads survive cancellation or process loss. Read only pinned, verified versions. Use offset pages on immutable content with source ordinal as the final tie breaker. Keep filters out of URLs. Deleting a project explicitly removes its datasets and versions together. No individual version overwrites or deletions. Test recovery by restoring a disposable database copy and checking bytes, roles and version access.
+
 ## Open decisions
 
 | ID | Resolve by | Evidence needed |
 | --- | --- | --- |
-| O03 | 03 | Choose local or object storage adapters, import limits and dialect support. Demonstrate safe interrupted upload, restore and cleanup. |
 | O04 | 04 | Evaluate D004, execution isolation, DuckDB integration, packaging and license terms for broker, cache and dependencies. Test cancellation and resource caps. |
 | O05 | 05–06 | Decide operation versioning, ordering, timezone, rounding, schema evolution and graph compatibility using replay fixtures. |
 | O06 | 09–10 | Set deployment profiles, secret provider, supported platforms, performance targets, recovery objectives and upgrade window from benchmark and restore evidence. |

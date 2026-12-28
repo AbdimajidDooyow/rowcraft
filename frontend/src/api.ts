@@ -24,6 +24,8 @@ export async function request<T>(path: string, token?: string, method = 'GET',
 export function message(error: unknown) {
   if (error instanceof ApiError) {
     switch (error.status) {
+      case 429: return 'Two CSV operations are already running. Try again shortly.'
+      case 500: return 'The stored version failed verification. Contact the operator before continuing.'
       case 401: return 'The sign-in key was rejected. Check the key and try again.'
       case 403: return 'You have read-only access. Refresh workspaces to update your permissions.'
       case 404: return 'This project or workspace is no longer available. Refresh workspaces.'

@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict'
+
+export async function verifyDatasets(page) {
+  const button = name => page.getByRole('button', { name, exact: true })
+  const enter = name => button(name).press('Enter')
+  const choose = async (name, csv) => {
+    const [picker] = await Promise.all([page.waitForEvent('filechooser'), enter('Choose file')])
+    await picker.setFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(csv) })
+  }
+  const rows = Array.from({ length: 23 }, (_, i) =>
+    [String(i + 1).padStart(4, '0'), i % 2, ['"two,\nlines"', '\\N', ''][i] ?? 'alpha'].join(','))
+  const csv = 'id,group,note\n' + rows.join('\n')
+  await enter('New project')
+  await page.getByLabel('Project name').fill('Exploration')
+  await enter('Create project')
+  await enter('Open datasets')
+  await choose('bad.csv', 'id,note\n1')
+  await enter('Inspect CSV')
+  await page.getByRole('alert').filter({ hasText: 'Line 2' }).waitFor()
+  await enter('Cancel')
+  await enter('Import CSV')
+  await choose('orders.csv', csv)
+  await enter('Inspect CSV')
+  await page.getByText('Preview · First 5 of 23 rows').waitFor()
+  assert.equal(await page.getByLabel('Type for id').inputValue(), 'text')
+  // Simulate a lost acknowledgement after the server committed.
+  const route = '**/projects/*/datasets'
+  await page.route(route, async intercepted => {
+    const response = await intercepted.fetch()
+    assert.equal(response.status(), 201)
+    await intercepted.abort()
+  }, { times: 1 })
+  await enter('Confirm import')
+  await page.getByRole('alert').filter({ hasText: 'interrupted' }).waitFor()
+  await enter('Confirm import')
+  const versions = page.getByLabel('Dataset version')
+  await versions.waitFor()
+  await page.getByText('0001', { exact: true }).waitFor()
+  assert.equal(await versions.locator('option').count(), 1)
+  assert.equal(await page.locator('tbody tr').first().locator('td').last().textContent(), 'two,\nlines')
+  await page.getByText('Null', { exact: true }).waitFor()
+  await page.getByText('Empty', { exact: true }).waitFor()
+  await page.getByRole('button', { name: /^group/ }).press('Enter')
+  await page.getByText('0019', { exact: true }).waitFor()
+  const ids = []
+  for (const id of ['0001','0021','0018']) {
+    if (ids.length) await enter('Next')
+    await page.locator('tbody tr').first().getByText(id, { exact: true }).waitFor()
+    ids.push(...await page.locator('tbody td:first-of-type').allTextContents())
+  }
+  assert.equal(new Set(ids).size, 23)
+  assert.equal(ids.length, 23)
+  await page.getByLabel('Filter rows').fill('LINES')
+  await enter('Filter')
+  await page.getByText('1–1 of 1 rows').waitFor()
+  await enter('Replace CSV')
+  const transfer = await page.evaluateHandle(() => {
+    const files = new DataTransfer()
+    files.items.add(new File(['id;price\n0099;4.50'], 'new.csv', { type: 'text/csv' }))
+    return files
+  })
+  await page.locator('.drop').dispatchEvent('drop', { dataTransfer: transfer })
+  await enter('Inspect CSV')
+  await page.getByText(/semicolon delimiter/).waitFor()
+  await enter('Save new version')
+  await versions.waitFor()
+  await page.getByText('0099', { exact: true }).waitFor()
+  await versions.selectOption('1')
+  await page.getByText('0001', { exact: true }).waitFor()
+  await versions.selectOption('2')
+  await page.getByText('0099', { exact: true }).waitFor()
+  for (const width of [360, 1200]) {
+    await page.setViewportSize({ width, height: 800 })
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  }
+  await enter('← Projects')
+  await enter('Delete')
+  await enter('Confirm deletion')
+  await page.getByText('No projects yet').waitFor()
+}

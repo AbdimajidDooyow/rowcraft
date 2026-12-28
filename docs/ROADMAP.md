@@ -23,7 +23,7 @@ Resolve O02 (see [D006](DECISIONS.md)). Add the first PostgreSQL migrations, wor
 
 ## 03 · Import and exploration
 
-Resolve O03. Deliver CSV import, immutable source versions, schema inspection and paged preview (F02, F03, F09, Q05). Begin with an explicit synchronous size limit until execution is available.
+Resolve O03 (see [D009](DECISIONS.md)). Deliver CSV import, immutable source versions, schema inspection and paged preview (F02, F03, F09, Q05). Begin with an explicit synchronous size limit until execution is available.
 
 - Preserve multiline fields, leading zeros and null policy in the [test fixtures](TESTING.md). Page across tied values without duplicate or missing rows. Confirm one interrupted import exposes zero partial versions.
 - Import a replacement and retrieve both original and new versions. Demonstrate keyboard-only import and preview. Reject unauthorized reads and over-limit inputs.
