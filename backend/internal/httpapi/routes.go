@@ -32,7 +32,9 @@ func RegisterWithProgress(mux *http.ServeMux, store *studio.Store, cache *progre
 	routes.HandleFunc("GET /api/v1/workspaces", a.workspaces)
 	const projects = "/api/v1/workspaces/{workspace}/projects"
 	a.datasets(routes, projects+"/{id}/datasets")
-	a.profiles(routes, projects+"/{id}/datasets/{dataset}/versions/{version}/profiles", cache)
+	const version = projects + "/{id}/datasets/{dataset}/versions/{version}"
+	a.jobs(routes, version+"/profiles", cache, "full-v1")
+	a.jobs(routes, version+"/transforms", cache, "clean-v1")
 	routes.HandleFunc("GET "+projects, a.projects)
 	routes.HandleFunc("GET "+projects+"/{id}", a.projects)
 	routes.HandleFunc("POST "+projects, a.change)
@@ -60,12 +62,16 @@ func bearer(r *http.Request) string {
 }
 
 func read(w http.ResponseWriter, r *http.Request, dst any) bool {
+	return readLimit(w, r, dst, 4096)
+}
+
+func readLimit(w http.ResponseWriter, r *http.Request, dst any, limit int64) bool {
 	media, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if media != "application/json" {
 		problem(w, 415, "json_required")
 		return false
 	}
-	reader := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	reader := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	reader.DisallowUnknownFields()
 	if reader.Decode(dst) != nil || reader.Decode(new(any)) != io.EOF {
 		problem(w, 400, "invalid_json")

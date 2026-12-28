@@ -195,7 +195,10 @@ func (w Worker) execute(ctx context.Context, l studio.Lease) (bool, error) {
 	report(5)
 	source, err := w.Store.Source(work, l)
 	var result *studio.Profile
-	if err == nil {
+	var output *studio.Output
+	if err == nil && l.Plan != nil {
+		output, err = source.Clean(work, *l.Plan, w.Engine, w.MemoryMB, report)
+	} else if err == nil {
 		result, err = source.Analyze(work, w.Engine, w.MemoryMB, report)
 	}
 	outcome := "succeeded"
@@ -221,6 +224,6 @@ func (w Worker) execute(ctx context.Context, l studio.Lease) (bool, error) {
 	}
 	finish, stop := context.WithTimeout(ctx, 3*time.Second)
 	defer stop()
-	won, err := w.Store.Finish(finish, l, result, outcome)
+	won, err := w.Store.PublishJob(finish, l, result, output, outcome)
 	return won && outcome != "succeeded" && (outcome != "transient" || l.Number == 3), err
 }

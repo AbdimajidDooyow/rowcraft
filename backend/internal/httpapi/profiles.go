@@ -9,7 +9,7 @@ import (
 	"rowcraft/internal/studio"
 )
 
-func (a api) profiles(routes *http.ServeMux, base string, cache *progress.Cache) {
+func (a api) jobs(routes *http.ServeMux, base string, cache *progress.Cache, kind string) {
 	handle := func(w http.ResponseWriter, r *http.Request) {
 		version, err := strconv.ParseInt(r.PathValue("version"), 10, 32)
 		if err != nil || version < 1 {
@@ -20,14 +20,20 @@ func (a api) profiles(routes *http.ServeMux, base string, cache *progress.Cache)
 		var job studio.Job
 		status := 200
 		if r.Method == "POST" {
-			if r.ContentLength != 0 {
+			var plan *studio.Plan
+			if kind == "clean-v1" {
+				plan = &studio.Plan{}
+				if !readLimit(w, r, plan, 65536) {
+					return
+				}
+			} else if r.ContentLength != 0 {
 				problem(w, 400, "unexpected_body")
 				return
 			}
-			job, err = a.store.Submit(r.Context(), scope(r), in, r.Header.Get("Idempotency-Key"))
+			job, err = a.store.SubmitPlan(r.Context(), scope(r), in, r.Header.Get("Idempotency-Key"), plan)
 			status = 202
 		} else {
-			job, err = a.store.Job(r.Context(), scope(r), in, r.PathValue("job"), r.Method == "DELETE")
+			job, err = a.store.ReadJob(r.Context(), scope(r), in, r.PathValue("job"), r.Method == "DELETE", kind)
 		}
 		if errors.Is(err, studio.ErrCapacity) {
 			problem(w, 429, "profile_capacity")

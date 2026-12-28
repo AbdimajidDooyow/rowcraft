@@ -8,7 +8,7 @@ For [Compose development](DEPLOYMENT.md), setup creates independent random 32-by
 
 Sign-in uses an independently generated 32-byte random key. The server creates a fresh 32-byte random session token on each successful exchange. SHA-256 digests stored in PostgreSQL are for high-entropy random values only. Never reuse this mechanism for user-chosen passwords. The server checks expiration and revocation on protected data operations. Logout removes only the submitted session. Credential rotation serializes against key exchange, updates the key and removes all sessions together.
 
-The client sends explicit bearer authorization with cookies omitted and redirects disabled. It does not persist the token in Web Storage. The API offers no cross-origin access. Request bodies are capped at 4 KiB, application responses use no-store, and application failures expose a fixed code and request ID. Do not log request bodies, authorization headers or database connection strings.
+The client sends explicit bearer authorization with cookies omitted and redirects disabled. It does not persist the token in Web Storage. The API offers no cross-origin access. Ordinary JSON bodies are capped at 4 KiB, cleaning plans at 64 KiB and CSV uploads at 4 MiB, application responses use no-store, and application failures expose a fixed code and request ID. Do not log request bodies, authorization headers or database connection strings.
 
 ### Threat review
 
@@ -26,6 +26,12 @@ Treat all uploads as untrusted. Only an owner or editor may inspect or submit. R
 Reader access is resolved on every list and version request. The project and workspace must match even for a known dataset UUID. Confirmed bytes are checked on write and on preview. If verification fails, stop relying on the affected version and restore an independently verified backup into isolation. Checksums detect corruption and do not establish trust against a privileged operator. Protect the volume and backups as private data.
 
 This release does not provide public hosting, login throttling, centralized auditing or hardened tenant isolation from the database operator. Resolve those requirements and transport security before expanding the trust boundary.
+
+### Cleaning data
+
+Treat plan literals, column names, recommendation examples, checksums and previews as dataset contents. Keep them out of URLs, logs, broker payloads, Redis and client storage. Authorized readers can see submitted plans. Never use literals for secrets. The server validates operation kinds, parameters, typed literals, column bindings and expansion limits. It passes values through typed operators and fixed DuckDB queries only. Denials and validation errors omit cell values. A step number may be returned for correction.
+
+The trusted worker now has insert access to the immutable version table and may advance project revisions. Compromise of its database login could fabricate new records. Restrict it to the local operator environment. Version and job scope constraints, immutable existing bytes, live authorization and the lease check protect normal publication. See the [negative tests](TESTING.md#cleaning-walkthrough).
 
 ### Worker trust boundary
 

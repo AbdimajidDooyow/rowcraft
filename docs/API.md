@@ -43,6 +43,35 @@ An inspection options example before percent encoding is `{"dialect":"auto","lit
 - Inference considers all nonempty, non-null values. Lowercase true/false, valid YYYY-MM-DD dates, signed base-ten integers and decimals without plus signs, exponents or padded whole parts are recognized. Numeric recognition stops at 64 characters. Mixed integers and decimals widen to decimal. Incompatible or unobserved values default to text. Row values are always strings or null.
 - Search is a case-insensitive substring across non-null fields. Sort uses exact numeric comparison or lexical order. Empty strings sort before nonempty values ascending. Nulls are always last. Equal values keep source order. Fixed versions and source ordinals make offset paging deterministic. Change the offset back to zero when changing sort or filter.
 
+## Cleaning
+
+Under the dataset base, append /{dataset}/versions/{version} and the paths below. Send application/json plans up to 64 KiB. The [OpenAPI contract](../backend/openapi.json) describes fields. A plan can trim a mixed amount column, reject invalid numbers and keep the first order per ID.
+
+~~~json
+{"engine":"clean-v1","steps":[
+  {"op":"trim","column":"amount"},
+  {"op":"cast","column":"amount","target":"decimal","mode":"reject"},
+  {"op":"deduplicate","columns":["order_id"]}
+]}
+~~~
+
+- POST /review with empty steps returns up to twelve suggestions by decreasing affected count, breaking ties by column then rule. Examine all rows for outer whitespace in text, exact empty strings, mixed text where a strict majority of non-null values pass a decimal, date or boolean cast, and repeated typed rows. Repeats rank last on ties and identify the first matching row. A cast proposal replaces invalid values with null. Return a proposed step, number changed and first affected input record with before and after. No automatic changes. With steps, evaluate the first 100 input records in order and return per-step counts, final columns and up to five output rows. Review and ordinary previews share two slots. Readers can review.
+- POST /transforms requires 1–16 steps and an Idempotency-Key UUID. Same authorization, status, retry, polling, cancellation and shared quotas as [profiles](#quality-profiles), with GET /transforms, GET and DELETE /transforms/{job}. Jobs are isolated by operation kind. Reuse with another plan, input or job kind returns 409. Malformed requests return 400. Invalid plans return 422 with X-Step for a one-based failing step where applicable. No field values in errors.
+- On success output gives version, checksum, full counts and the number of repeated rows by exact stored values. For each step input = kept + removed + rejected. Invalid counts overlap kept for null replacement or rejected for rejected casts. No rejected row payload is retained separately. Derived catalog entries have dialect typed-v1, parent version and producer job ID. Resolve the job under the parent's transforms path. The plan stays pinned, even after newer imports. To replay, post that plan on the same input with a fresh key.
+
+| op | Parameters and clean-v1 behavior |
+| --- | --- |
+| select | Nonempty columns list in output order, no repeated names. |
+| rename | column and name. New names follow CSV header limits and uniqueness after trimming. |
+| trim | Strip leading and trailing Unicode whitespace on a text column. |
+| filter | column and mode. Use is_null, present or empty without value. eq, ne, lt, gt take a typed string value. contains is a case-sensitive text substring. Only is_null matches null. Empty precedes nonempty in ordered comparisons. |
+| cast | column and target text, integer, decimal, boolean or date. Apply CSV scalar syntax exactly, allowing integer spellings in decimals. Preserve valid spellings and nulls. Empty fails non-text casts. mode reject drops invalid rows or null sets the cells to null. |
+| missing | column and mode. drop removes null rows, fill replaces nulls with typed value, empty_to_null changes only empty strings. |
+| deduplicate | Nonempty unique columns list. Keep first, matching null with null and distinguishing empty. Compare numbers as exact rationals and other values by exact string. |
+| derive | Text column, unique name and mode upper, lower or length. Append text or an integer Unicode code point count. Propagate null. |
+
+Literals are at most 1,024 bytes, with no NUL. See [D011](DECISIONS.md) for versioning and order. Intermediate steps retain CSV shape and field limits with zero rows allowed and at most 4 MiB of decoded cell data. The final JSON snapshot including schema must also fit 4 MiB. A resource failure publishes nothing.
+
 ## Quality profiles
 
 Append `/{dataset}/versions/{version}/profiles` to the dataset base above. Use a positive version and lowercase UUIDs. All routes reauthorize the exact workspace, project and version. Readers can inspect. Owners and editors can submit and cancel. See [OpenAPI](../backend/openapi.json).

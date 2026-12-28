@@ -35,4 +35,6 @@ GRANT UPDATE (outcome, ended_at) ON profile_attempts TO rowcraft_api, rowcraft_w
 GRANT UPDATE (state, attempt, lease_until, available_at, finished_at, result) ON profile_jobs TO rowcraft_worker;
 GRANT INSERT ON profile_attempts TO rowcraft_worker;
 GRANT UPDATE ON profile_outbox TO rowcraft_worker;
+GRANT INSERT ON dataset_versions TO rowcraft_worker;
+GRANT SELECT, UPDATE (revision) ON projects TO rowcraft_worker;
 COMMIT;

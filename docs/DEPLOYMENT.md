@@ -45,6 +45,14 @@ Check `docker compose ps` and `docker compose exec rabbit rabbitmqctl list_queue
 
 After interruption the worker reconnects and reclaims overdue work. A restored catalog contains the authoritative job, input and dispatch history. Use a fresh isolated broker and cache on restore. Wait for lease and confirmation windows before diagnosing lost work. Compare checksums, successful job counts, attempts and authorized reads. Broker contents and Redis keys need no restore.
 
+### Phase 05 upgrade
+
+Drain work, stop both host binaries and follow [backup and recovery](#backup-and-recovery). Rehearse 005 on an isolated restore. Compare counts, version IDs and checksums. The migration adds nullable columns without backfill, validates existing rows and builds unique indexes under table locks. Schedule a maintenance window for the local catalog. The existing five-second lock timeout and thirty-second operator deadline apply. An interrupted migration rolls back. Resolve contention before retry.
+
+Run setup to migrate and grant the worker INSERT on dataset_versions and SELECT and revision UPDATE on projects. Restart matching API and worker builds. Existing full-v1 jobs and broker envelopes remain valid. Old workers cannot claim clean-v1. Old APIs cannot decode typed-v1 or safely separate history, so keep them offline. Retain the expanded schema and prefer forward repair after new submissions. Monitor the same queues and leases as Phase 04.
+
+Back up source and derived versions together. After restoring, recompute every stored checksum, verify producer IDs against parent versions and successful jobs, then preview both kinds and replay a known input. A mismatch, repeated attempt expiry or a growing backlog is reason to pause submissions and investigate.
+
 ## Current verification workflow
 
 The [GitHub Actions workflow](../.github/workflows/ci.yml) defines one Ubuntu job for pushes and pull requests. It uses commit-pinned actions, read-only contents access, no persisted checkout credential and a ten-minute timeout. It installs the toolchains and runs the [shared script](../scripts/check.sh) with race detection required. There is no publishing or deployment step. See [README](../README.md) for local commands.

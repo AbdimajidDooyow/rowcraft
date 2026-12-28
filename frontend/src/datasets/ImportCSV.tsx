@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, message } from '../api'
-import { Cells } from './Explorer'
+import { Cells } from './Cells'
 import { size, upload, type Inspection, type Version } from './csv'
 
 type Props = {

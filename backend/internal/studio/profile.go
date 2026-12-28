@@ -61,6 +61,13 @@ func (c *CSV) Analyze(ctx context.Context, engine string, memoryMB int, progress
 	if memoryMB < 1 || memoryMB > 128 {
 		return nil, ErrCapacity
 	}
+	if c.Count == 0 {
+		result := &Profile{Method: "full"}
+		for _, col := range c.Columns {
+			result.Columns = append(result.Columns, Metrics{Column: col})
+		}
+		return result, nil
+	}
 	var sql bytes.Buffer
 	fmt.Fprintf(&sql, `SET threads=1;
 SET memory_limit='%dMB';

@@ -2,13 +2,15 @@
 
 Rowcraft is a free, open-source visual data engineering studio in development. Its central workflow will let users turn data cleanup and analysis into reusable visual pipelines. Core functionality must be usable without paid APIs or commercial subscriptions.
 
-**Phase 04** adds durable profiling to the CSV explorer. Open a version, choose **Quality profile** and **Run profile**. Inspect missing values, duplicate rows, type violations, unusual numeric ranges and the attempt history. Choose a column for its distribution. Owners and editors can run and cancel. Readers can view results. See [current progress](docs/PROGRESS.md).
+**Phase 05** adds single-version cleaning. Choose **Transform** on a dataset version. Inspect the evidence and example for a suggested fix, accept it into a draft or start with **+ Add step**. Review the sample, then choose **Run transformations**. Open the saved version to inspect its source and run. To repeat a run, return to its input and load the steps. See the [cleaning walkthrough](docs/TESTING.md#cleaning-walkthrough) and [upgrade procedure](docs/DEPLOYMENT.md#phase-05-upgrade).
+
+For a full scan, use the CSV explorer. Open a version, choose **Quality profile** and **Run profile**. Inspect missing values, duplicate rows, type violations, unusual numeric ranges and the attempt history. Choose a column for its distribution. Owners and editors can run and cancel. Readers can view results. See [current progress](docs/PROGRESS.md).
 
 ### Explore a CSV
 
 After upgrading, rerun `node scripts/dev.mjs setup` and restart the API. Sign in, create a project and choose **Open datasets**. Drop a UTF-8 CSV with a header into the import area or use **Choose file**. Inspect the sample, confirm the delimiter and types, then confirm import. Use **Replace CSV** to append a version. The [manual walkthrough](docs/TESTING.md#manual-csv-walkthrough) includes a sample, expected results and recovery steps.
 
-The synchronous ceiling is 4 MiB. Read [CSV limits and semantics](docs/API.md#csv-import-and-exploration) before importing. Deleting a project permanently deletes all its source versions.
+The synchronous ceiling is 4 MiB. Read [CSV limits and semantics](docs/API.md#csv-import-and-exploration) before importing. Deleting a project permanently deletes all its source and derived versions.
 
 ## Local development
 

@@ -14,7 +14,13 @@ File selection and drop converge on the same two-step form. Inspection displays 
 
 Switch between Rows and Quality profile with named pressed buttons. The profile opens the latest job on the selected immutable version. Readers can refresh. Editors can run, retry a lost submission or cancel active work. An announced state and labeled progress bar distinguish queueing, retry, processing, cancellation and completion. Attempt history retains timestamps and safe outcomes. Switching views or versions discards stale responses.
 
-The report labels coverage, ranks findings by affected count and includes a keyboard-scrollable statistics table. Select a column button for its length, majority type and numeric distribution when available. Counts, rule definitions and rounding labels remain visible without color cues. Suggestions and transformations are future work.
+The report labels coverage, ranks findings by affected count and includes a keyboard-scrollable statistics table. Select a column button for its length, majority type and numeric distribution when available. Counts, rule definitions and rounding labels remain visible without color cues.
+
+### Cleaning a version
+
+Transform opens a local draft tied to the selected version. Ranked fixes identify the rule, affected column or key, row count and a concrete change. Dismiss hides a suggestion for this draft. Accept starts an editable first step. Add further steps with the keyboard. The column choices follow earlier steps. The server reports an invalid step by number and disables execution until a current preview succeeds. Switching between Rows, Quality profile and Transform keeps the draft on that version. Switching versions or leaving the explorer discards it.
+
+The sample and full run counts are labeled separately. A successful run offers its output version. Source details on that version show the producing job, parameters and a link to the pinned parent. Load run steps on the input to copy the latest request. An unedited replay compares the stored SHA-256 of schema and rows. Readers can inspect evidence and run details.
 
 The remaining interaction model is proposed for future [product journeys](PRODUCT.md). Add UI libraries when a specific interaction needs them.
 

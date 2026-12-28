@@ -1,5 +1,15 @@
 # Project progress
 
+## 2026-12-28 · Phase 05 complete · Transformations and recommendations
+
+[D011](DECISIONS.md) resolves the operation portion of O05. Delivered F05, F06 and the single-input portions of F09 and Q07. The [cleaning contract](API.md#cleaning) covers eight ordered operations, four local recommendation rules, evidence, sampled draft review and durable execution. A successful job appends one checksummed typed version linked to its exact parent, run and parameters. Editors can cancel, reload and replay. Existing profiles, imports and historical versions remain accessible.
+
+**Verification.** On Windows x64 with Go 1.27.5, LLVM-MinGW, Node 22.14.0, Chrome and Docker Desktop, CI=true node scripts/dev.mjs check passed in an isolated copy. Confirmed the application and script files matched the workspace. Locked install, type check, both builds, formatting, module checks, vet, all Go packages, browser, worker interruption and race checks passed. Disposable test services were removed. [Cleaning checks](TESTING.md#cleaning-walkthrough) cover known typed outputs and exact counts, invalid casts under both policies, null and numeric duplicate keys, permission denial, canceled and expired publication, original bytes, empty output, scoped lineage and replay. The five-row fixture rejects two invalid casts, removes one repeated ID and one null, and replays to the same typed row and checksum.
+
+Backed up the persistent database, restored it in an isolated network-disabled PostgreSQL container and rehearsed 005. Applied the migration and grants locally. The restricted-role Chrome walkthrough at 360 and 1200 pixels exercised dismissal and acceptance on separate drafts, step editing, delayed preview, lost response, execution and replay. Both published versions had two rows and matching checksums. Removed only the exercise projects. The original project and version counts and identity/checksum summary matched afterward with zero hash mismatches. The [Verify workflow](https://github.com/AbdimajidDooyow/rowcraft/actions/workflows/ci.yml) records hosted results per push.
+
+**Limits.** Input and encoded output each have a 4 MiB ceiling. Plans are limited to 16 steps. Drafts are in memory on the selected version. Previews evaluate the first 100 inputs. Full counts come from the worker. No separate rejected-row artifact. Phase 06 is unstarted. Its portion of O05 remains open.
+
 ## 2026-12-28 · Phase 04 complete · Durable execution and profiling
 
 [D010](DECISIONS.md) resolves O04. Delivered F04 and the single-workload portions of F08, Q02–Q05. The [profile API](API.md#quality-profiles) and keyboard studio bind a full scan to an immutable CSV version. PostgreSQL owns fenced attempts, cancellation, outbox and publication. Independent Go consumers use RabbitMQ for confirmed delivery, Redis for temporary progress and DuckDB for exact counts. The import ceiling remains 4 MiB.

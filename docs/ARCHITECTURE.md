@@ -8,7 +8,7 @@ The [HTTP adapter](../backend/internal/httpapi/routes.go) owns credentials in tr
 
 The [React client](../frontend/src/App.tsx) holds its token in memory. The Vite proxy forwards same-origin API requests to the local Go process. Changing workspaces remounts the project view to isolate drafts and pending responses.
 
-The [dataset adapter](../backend/internal/httpapi/datasets.go) authorizes project access before consuming a bounded CSV body. It shares two slots across inspection, import and preview. [CSV inspection](../backend/internal/studio/csv.go) and [preview](../backend/internal/studio/preview.go) run synchronously. The [catalog](../backend/internal/studio/datasets.go) rechecks authorization for the transactional append. PostgreSQL owns the entire source in this phase. The browser displays the server's sample, schema and page, retaining the selected file for explicit retry. No worker or separate object service is involved.
+The [dataset adapter](../backend/internal/httpapi/datasets.go) authorizes project access before consuming a bounded CSV body. It shares two slots across inspection, import and preview. [CSV inspection](../backend/internal/studio/csv.go) and [preview](../backend/internal/studio/preview.go) run synchronously. The [catalog](../backend/internal/studio/datasets.go) rechecks authorization for the transactional append. PostgreSQL owns the entire source in this phase. The browser displays the server's sample, schema and page, retaining the selected file for explicit retry. Import and paging require no worker or separate object service.
 
 ## Implemented execution path
 
@@ -19,6 +19,12 @@ An editor selects a pinned version and submits a profile. The [HTTP adapter](../
 The [execution store](../backend/internal/studio/execution.go) fences ownership and rechecks access. Each attempt has a 45-second deadline, one 12-second renewable lease and one heartbeat every second. Lost ownership interrupts the read or CLI. Each process uses a ten-connection pool, two execution slots and a 256 MiB Go soft memory limit. The [profiler](../backend/internal/studio/profile.go) verifies the bounded source, feeds encoded batches of up to 512 rows to an in-memory child over stdin and aggregates all rows. Each child has one query thread, a 128 MB engine budget by default and zero spill. Engine and Go limits do not cap total host RSS. Account separately for native allocations and multiply capacity by replica count. A result is staged only in memory until transactional publication. See [D010](DECISIONS.md).
 
 [Redis](../backend/internal/progress/progress.go) stores only an attempt-scoped percentage for 60 seconds. The API retrieves it after reading the scoped running job. Cache loss gives indeterminate progress. PostgreSQL supplies all outcomes and the final 100 percent.
+
+### Single-version cleaning
+
+The [draft editor](../frontend/src/datasets/Transform.tsx) shares polling with profiling. A bounded review request verifies the version, then scans for suggestions on an empty draft or simulates a plan on the first 100 records. The [compiler and evaluator](../backend/internal/studio/transform.go) share step semantics between preview and execution. They bind names against successive schemas and copy row slices before editing. Input bounds, the two API slots and the request deadline apply.
+
+Full runs share D010's admission, envelope, dispatcher, consumers and Redis namespace. The UUID identifies the authoritative job kind and plan. The worker executes in order, checks cancellation between steps and in blocks of 256 records, stages one bounded typed snapshot and runs the existing DuckDB verification for nonempty results. [Publication](DATABASE.md#cleaning-plans-and-derived-versions) appends under a project lock. No graph scheduler is involved.
 
 The remaining graph and bulk artifact designs are proposals.
 

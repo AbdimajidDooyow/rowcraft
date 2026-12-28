@@ -17,6 +17,7 @@ export function Datasets({ project, path, token, canWrite, expired, back }: Prop
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [refresh, setRefresh] = useState(0)
+  const [target, setTarget] = useState<{ dataset: string; version: number }>()
   const [notice, setNotice] = useState('')
 
   useEffect(() => {
@@ -26,7 +27,9 @@ export function Datasets({ project, path, token, canWrite, expired, back }: Prop
     request<Version[]>(path, token).then(items => {
       if (!live) return
       setVersions(items)
-      setActive(items[0])
+      const selected = target && items.find(v => v.dataset === target.dataset && v.version === target.version)
+      setActive(selected ?? items[0])
+      if (target && !selected) setError('Version unavailable. Refresh the project.')
       if (!items.length && canWrite && !refresh) setMode('new')
     }).catch(e => {
       if (!live) return
@@ -80,7 +83,11 @@ export function Datasets({ project, path, token, canWrite, expired, back }: Prop
         replace={mode === 'replace' ? active : undefined} expired={expired} done={saved}
         cancel={() => setMode('browse')} /> :
         active ? <Explorer key={active.dataset + '/' + active.version} version={active}
-          versions={history} select={choose} token={token} path={path} expired={expired} canWrite={canWrite} /> :
+          versions={history} select={choose} open={version => {
+            setNotice('')
+            setTarget({ dataset: active.dataset, version })
+            setRefresh(n => n + 1)
+          }} token={token} path={path} expired={expired} canWrite={canWrite} /> :
           <div className="empty"><h2>No datasets yet</h2>
             <p>{canWrite ? 'Import a CSV to explore its rows and columns.' : 'An editor can add the first dataset.'}</p>
           </div>}

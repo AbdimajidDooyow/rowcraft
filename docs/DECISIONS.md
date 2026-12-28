@@ -70,11 +70,19 @@ Use the [DuckDB](https://duckdb.org/faq) 1.5.4 MIT CLI in a disposable child per
 
 Use the official [RabbitMQ server](https://github.com/rabbitmq/rabbitmq-server/blob/main/LICENSE) 4.4.2 (MPL 2.0 core) and [Redis](https://redis.io/legal/licenses/) 7.2.17 (BSD-3-Clause). Pin image digests. The maintained Go clients amqp091-go and go-redis carry BSD-style licenses and handle protocol framing, confirms, authentication and connection management. Review component notices when redistributing. No hosted account or paid license is required.
 
+## D011 · Adopted · 2026-12-28 · Ordered single-input cleaning
+
+Resolves the operation portion of O05. Pin an ordered list of at most 16 typed steps and their scalar rules together as clean-v1. Changing any observable semantics requires a new engine identifier and preserving the old implementation for replay. A run binds exactly one immutable input, including its parser settings, stored schema and checksum. Resolve exact, case-sensitive names against the previous step. Never auto-map new headers. Validate every step before dispatch and compile again from the verified input. See the [operation contract](API.md#cleaning).
+
+Use Go's pinned standard library to preserve exact numbers, source spelling and nulls. No floating-point round trips, rounding, timestamp coercion, implicit timezone, locale, random sampling or seeds. Dates are calendar values. Text order is UTF-8 byte order and case mapping uses the pinned Go Unicode tables. Keep source order, including the first occurrence of each duplicate key. Compare repeated runs by typed schema, ordered strings and nulls, counts and SHA-256. The [replay fixture](../backend/internal/studio/cleaning_test.go) exercises parser settings through publication.
+
+Extend D009 with typed-v1 for derived versions. Store canonical Go JSON of ordered columns and nullable rows in the same bounded bytea. CSV serialization would confound literal markers with nulls and lose types on empty outputs. Encoding overhead counts toward the ceiling. This trades capacity for atomic backup, integrity and replay. Reuse D010's queue, quotas and recovery protocol. DuckDB verifies nonempty output counts and supplies exact full-row repeat metrics. No graph, reusable revision, code expression or schema rebinding in this slice.
+
 ## Open decisions
 
 | ID | Resolve by | Evidence needed |
 | --- | --- | --- |
-| O05 | 05–06 | Decide operation versioning, ordering, timezone, rounding, schema evolution and graph compatibility using replay fixtures. |
+| O05 | 06 | Decide graph compatibility, named bindings and revision evolution beyond D011. |
 | O06 | 09–10 | Set deployment profiles, secret provider, supported platforms, performance targets, recovery objectives and upgrade window from benchmark and restore evidence. |
 
 For a material change, append a numbered entry with date, status, motivation, alternatives, choice, consequences and evidence. Name a superseded entry explicitly. Link affected specifications and distinguish owner approval from an engineering proposal. Keep transient work notes in the progress record.

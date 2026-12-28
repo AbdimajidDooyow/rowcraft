@@ -20,7 +20,15 @@ The request digest includes the verified source hash, parse choices, name and re
 
 One profile_outbox row is inserted with the job. Workers use a due-time index and SKIP LOCKED, reserve for five seconds and publish outside locks. A matching generation confirm postpones redispatch for 30 seconds. Claim clears the due time, increments the generation and records an increasing attempt token. A duplicate cannot claim a running, premature or terminal job. The expiry index drives reclamation. Failure or expiry ends the attempt and either rearms the same intent or records terminal failure. The job row lock orders completion against cancellation. Finalization checks token, live editor rights and database time before committing state, attempt outcome and aggregate together. Stale and canceled attempts have no output to collect.
 
-The history index serves newest-first scoped lookups. The partial capacity index counts outstanding work. Apply [runtime grants](../scripts/dev-grants.sql) after migration. The API inserts requests and cancels jobs. The worker can read immutable sources, maintain attempts and publish, with no session or source write privileges.
+The history index serves newest-first scoped lookups. The partial capacity index counts outstanding work. Apply [runtime grants](../scripts/dev-grants.sql) after migration. The API inserts requests and cancels jobs. The worker can read immutable sources, maintain attempts and publish, with no session access. Phase 05 extends worker privileges for derived versions.
+
+### Cleaning plans and derived versions
+
+[005_transformations](../backend/internal/studio/migrations/005_transformations.sql) extends the existing job table with a nullable immutable plan. The profiler discriminator separates full-v1 and clean-v1. The existing request key constraint covers both kinds. A clean job's result contains counts, checksum and output version only on success. The historical index supports latest reads on the pinned input with a kind filter.
+
+A typed-v1 version has a unique producer and strictly earlier parent. A composite foreign key ties both to the same job, dataset, project and workspace. Lookup by producer uses the unique index. Project deletion cascades through all versions and jobs. Old inputs retain their bytes and CSV checks. The worker can insert versions and increment project revisions. It has no UPDATE or DELETE privilege on versions. Its generated version request UUID is internal. Job keys govern client retries.
+
+Publication takes the attempt lock, rechecks actor permissions, increments the project revision under the same serialization lock as imports, allocates the next version and inserts the checksummed snapshot. The final database lease check can roll back all of these writes. Attempt disposition and job result commit together. No row staging survives rollback. See [recovery](DEPLOYMENT.md#phase-05-upgrade).
 
 ### Operator procedure
 

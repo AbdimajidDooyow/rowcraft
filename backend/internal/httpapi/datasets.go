@@ -41,6 +41,7 @@ func (a api) datasets(routes *http.ServeMux, base string) {
 	routes.HandleFunc("POST "+base+"/inspect", bounded(a.upload(true)))
 	routes.HandleFunc("POST "+base, bounded(a.upload(false)))
 	routes.HandleFunc("POST "+base+"/{dataset}/versions/{version}/preview", bounded(a.preview))
+	routes.HandleFunc("POST "+base+"/{dataset}/versions/{version}/review", bounded(a.review))
 }
 
 func (a api) upload(inspect bool) http.HandlerFunc {
@@ -113,11 +114,37 @@ func (a api) preview(w http.ResponseWriter, r *http.Request) {
 	send(w, 200, page)
 }
 
+func (a api) review(w http.ResponseWriter, r *http.Request) {
+	var p studio.Plan
+	if !readLimit(w, r, &p, 65536) {
+		return
+	}
+	n, err := strconv.ParseInt(r.PathValue("version"), 10, 32)
+	if err != nil || n < 1 {
+		failure(w, studio.ErrHidden)
+		return
+	}
+	review, err := a.store.Review(r.Context(), scope(r), studio.Input{Dataset: r.PathValue("dataset"), Version: int(n)}, p)
+	if errors.Is(err, studio.ErrCapacity) {
+		problem(w, 422, "plan_limit")
+		return
+	}
+	if err != nil {
+		csvFailure(w, err)
+		return
+	}
+	send(w, 200, review)
+}
+
 func csvFailure(w http.ResponseWriter, err error) {
 	var issue *studio.CSVError
 	switch {
 	case errors.As(err, &issue):
-		w.Header().Set("X-CSV-Line", strconv.Itoa(issue.Line))
+		if issue.Code == "invalid_step" {
+			w.Header().Set("X-Step", strconv.Itoa(issue.Line))
+		} else {
+			w.Header().Set("X-CSV-Line", strconv.Itoa(issue.Line))
+		}
 		problem(w, 422, issue.Code)
 	case errors.Is(err, studio.ErrReplay):
 		problem(w, 409, "key_conflict")

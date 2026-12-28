@@ -172,11 +172,47 @@ func TestDatasetAPI(t *testing.T) {
 		t.Fatal("cancel failed")
 	}
 	profile("DELETE", a, poll, "", 200)
+	transforms := strings.TrimSuffix(profiles, "profiles") + "transforms"
+	review := strings.TrimSuffix(profiles, "profiles") + "review"
+	plan := `{"engine":"clean-v1","steps":[{"op":"missing","column":"comment","mode":"empty_to_null"}]}`
+	check("POST", review, request(mux, "POST", review, b, plan, ""), 200)
+	check("POST", review, request(mux, "POST", review, b, `{"engine":"clean-v1","steps":[]}`, ""), 200)
+	run := func(token, body string, status int) studio.Job {
+		req := httptest.NewRequest("POST", "/api/v1"+transforms, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Idempotency-Key", key2)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, req)
+		check("POST", transforms, w, status)
+		var job studio.Job
+		if status == 202 && json.Unmarshal(w.Body.Bytes(), &job) != nil {
+			t.Fatal("bad transform")
+		}
+		return job
+	}
+	run(b, plan, 403)
+	run(a, strings.Replace(plan, "comment", "canary", 1), 422)
+	run(a, strings.Replace(plan, "clean-v1", "clean-v2", 1), 422)
+	run(a, "{", 400)
+	job := run(a, plan, 202)
+	if job.ID == "" || run(a, plan, 202).ID != job.ID {
+		t.Fatal("duplicate transform")
+	}
+	run(a, strings.Replace(plan, "empty_to_null", "drop", 1), 409)
+	pollRun := transforms + "/" + job.ID
+	profile("GET", b, pollRun, "", 200)
+	profile("GET", a, profiles+"/"+job.ID, "", 404)
+	profile("DELETE", b, pollRun, "", 403)
+	profile("DELETE", a, pollRun, "", 200)
+	list(a, 200, 2)
 	check("POST", path, upload(b, path, next, key2, replacement, false), 403)
 	if err := store.SetRole(ctx, "alice", "bob", "none"); err != nil {
 		t.Fatal(err)
 	}
 	view(b, path, 1, 404)
 	profile("GET", b, poll, "", 404)
+	profile("GET", b, pollRun, "", 404)
+	check("POST", review, request(mux, "POST", review, b, plan, ""), 404)
 	profile("GET", b, strings.Replace(poll, path, other, 1), "", 404)
 }

@@ -32,6 +32,7 @@ func (s *Store) Confirm(ctx context.Context, d Dispatch) error {
 }
 
 type Lease struct {
+	Plan   *Plan
 	ID     string
 	Number int
 }
@@ -59,8 +60,8 @@ func (s *Store) Claim(ctx context.Context, id string) (Lease, error) {
 	}
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `UPDATE profile_jobs SET state='running',attempt=attempt+1,lease_until=`+leaseExpiry+`
-    WHERE id=$1 AND state='queued' AND available_at<=clock_timestamp() AND profiler='full-v1'
-    RETURNING id::text,attempt`, id).Scan(&l.ID, &l.Number)
+    WHERE id=$1 AND state='queued' AND available_at<=clock_timestamp() AND profiler IN ('full-v1','clean-v1')
+    RETURNING id::text,attempt,plan`, id).Scan(&l.ID, &l.Number, &l.Plan)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -97,10 +98,15 @@ func (s *Store) Renew(ctx context.Context, l Lease) (bool, error) {
 // The job row serializes publication, recovery and cancellation. Finish
 // performs the final expiry comparison after any waits for membership locks.
 func (s *Store) Finish(ctx context.Context, l Lease, result *Profile, outcome string) (bool, error) {
+	return s.PublishJob(ctx, l, result, nil, outcome)
+}
+
+func (s *Store) PublishJob(ctx context.Context, l Lease, result *Profile, output *Output, outcome string) (bool, error) {
 	won := false
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		var n int
-		err := tx.QueryRow(ctx, `SELECT attempt FROM profile_jobs WHERE id=$1 AND state='running' AND attempt=$2 FOR UPDATE`, l.ID, l.Number).Scan(&n)
+		var kind string
+		err := tx.QueryRow(ctx, `SELECT attempt,profiler FROM profile_jobs WHERE id=$1 AND state='running' AND attempt=$2 FOR UPDATE`, l.ID, l.Number).Scan(&n, &kind)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -115,12 +121,43 @@ func (s *Store) Finish(ctx context.Context, l Lease, result *Profile, outcome st
 			result = nil
 			outcome = "access_revoked"
 		}
-		if err = tx.QueryRow(ctx, "SELECT lease_until>clock_timestamp() FROM profile_jobs WHERE id=$1", l.ID).Scan(&won); err != nil || !won {
+		var published any
+		if outcome == "succeeded" {
+			if kind == "clean-v1" {
+				if output == nil {
+					return ErrIntegrity
+				}
+				if err := appendOutput(ctx, tx, l.ID, output); err != nil {
+					return err
+				}
+				published = output
+			} else {
+				published = result
+			}
+		}
+		if err = tx.QueryRow(ctx, "SELECT lease_until>clock_timestamp() FROM profile_jobs WHERE id=$1", l.ID).Scan(&won); err != nil {
 			return err
 		}
-		return dispose(ctx, tx, l, result, outcome)
+		if !won {
+			return errExpired
+		}
+		return dispose(ctx, tx, l, published, outcome)
 	})
+	if errors.Is(err, errExpired) {
+		return false, nil
+	}
 	return won && err == nil, err
+}
+
+var errExpired = errors.New("attempt expired before commit")
+
+func appendOutput(ctx context.Context, tx pgx.Tx, id string, out *Output) error {
+	// Serialize version allocation with replacement imports and invalidate stale deletion requests.
+	if _, err := tx.Exec(ctx, `UPDATE projects p SET revision=revision+1 FROM profile_jobs j WHERE j.id=$1 AND p.workspace_id=j.workspace_id AND p.id=j.project_id`, id); err != nil {
+		return err
+	}
+	return tx.QueryRow(ctx, `INSERT INTO dataset_versions(workspace_id,project_id,dataset_id,version,imported_by,request_key,request_digest,filename,row_count,dialect,literal_null,columns,source,checksum,parent,producer)
+ SELECT j.workspace_id,j.project_id,j.dataset_id,(SELECT max(version)+1 FROM dataset_versions v WHERE (v.workspace_id,v.project_id,v.dataset_id)=(j.workspace_id,j.project_id,j.dataset_id)),j.actor,gen_random_uuid(),sha256(convert_to(j.plan::text,'UTF8')),'cleaned.json',$2,'typed-v1',true,$3,$4,$5,j.version,j.id FROM profile_jobs j WHERE id=$1 RETURNING version`, id, out.Counts[len(out.Counts)-1].Kept, out.columns, out.data, out.Checksum).Scan(&out.Version)
 }
 
 func (s *Store) Recover(ctx context.Context) error {
@@ -138,7 +175,7 @@ func (s *Store) Recover(ctx context.Context) error {
 	})
 }
 
-func dispose(ctx context.Context, tx pgx.Tx, l Lease, result *Profile, outcome string) error {
+func dispose(ctx context.Context, tx pgx.Tx, l Lease, result any, outcome string) error {
 	if _, err := tx.Exec(ctx, `UPDATE profile_attempts SET outcome=$3,ended_at=clock_timestamp() WHERE job_id=$1 AND attempt=$2`, l.ID, l.Number, outcome); err != nil {
 		return err
 	}

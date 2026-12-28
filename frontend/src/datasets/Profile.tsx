@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { ApiError, message, request } from '../api'
+import { useState } from 'react'
+import { outcomes, useJob } from './useJob'
 
 type Metrics = {
   name: string; type: string; nulls: number; empty: number; distinct: number; repeated: number
@@ -13,55 +13,10 @@ type Job = {
   attempts: { number: number; startedAt: string; outcome: string }[]
 }
 type Props = { url: string; token: string; canWrite: boolean; expired: (e: unknown) => void }
-type Action = 'GET' | 'POST' | 'DELETE'
-const outcomes: Record<string, string> = {
-  expired: 'Worker lost its lease', transient: 'Temporary service interruption',
-  integrity: 'Source verification failed', resource_limit: 'Analysis exceeded the worker budget',
-  timeout: 'Analysis timed out', access_revoked: 'Editor access was removed',
-}
 
 export function Profile({ url, token, canWrite, expired }: Props) {
-  const [job, setJob] = useState<Job>()
-  const [action, setAction] = useState<Action>('GET')
-  const [busy, setBusy] = useState(true)
-  const [error, setError] = useState('')
-  const key = useRef('')
-  const generation = useRef(0)
-  const timer = useRef<number | undefined>(undefined)
-  const active = job?.state === 'running' || job?.state === 'queued'
-
-  async function load(method: Action, id = '') {
-    window.clearTimeout(timer.current)
-    const ticket = ++generation.current
-    setAction(method)
-    setError('')
-    if (!id || method !== 'GET') setBusy(true)
-    if (method === 'POST' && !key.current) key.current = crypto.randomUUID()
-    try {
-      const next = await request<Job | undefined>(id ? url + '/' + id : url, token, method,
-        undefined, undefined, method === 'POST' ? key.current : undefined)
-      if (ticket !== generation.current) return
-      key.current = ''
-      setJob(next)
-      if (next?.state === 'queued' || next?.state === 'running') {
-        timer.current = window.setTimeout(() => load('GET', next.id), 800)
-      }
-    } catch (e) {
-      if (ticket !== generation.current) return
-      if (e instanceof ApiError && e.status === 401) return expired(e)
-      if (e instanceof ApiError && [403, 404].includes(e.status)) setJob(undefined)
-      setError(e instanceof ApiError && e.status === 429 ? 'Profile queue is full. Try again shortly.'
-        : e instanceof ApiError && e.status === 409 ? 'This request key belongs to a different version.' : message(e))
-    } finally {
-      if (ticket === generation.current) setBusy(false)
-    }
-  }
-
-  useEffect(() => {
-    load('GET')
-    return () => { generation.current++; window.clearTimeout(timer.current) }
-  }, [url, token])
-
+  const { job, busy, error, action, active: running, load, retry } = useJob<Job>(url, token, expired)
+  const active = !!job && running
   const last = job?.attempts.at(-1)
   const status = busy ? (action === 'DELETE' ? 'Canceling profile…' : action === 'POST' ? 'Submitting…' : 'Loading profile…')
     : active ? (job.state === 'queued' ? last ? 'Waiting to retry' : 'Queued' : 'Processing')
@@ -80,7 +35,7 @@ export function Profile({ url, token, canWrite, expired }: Props) {
       {!busy && !error && !canWrite && !active && <button className="secondary" onClick={() => load('GET')}>Refresh profile</button>}
     </div>
     {error && <p role="alert">{error} <button className="secondary"
-      onClick={() => load(action, action === 'POST' ? '' : job?.id)}>Retry</button></p>}
+      onClick={retry}>Retry</button></p>}
     {active && !error && <progress aria-label="Profile progress" max={100} value={job.progress || undefined} />}
     {job?.state === 'failed' && last && <p role="alert">{outcomes[last.outcome] ?? 'Processing failed'}. Review attempts before retrying.</p>}
     {job && last && <details className="source">

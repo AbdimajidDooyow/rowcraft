@@ -86,6 +86,23 @@ Use `CI=true node scripts/dev.mjs check` with the [prerequisites](../README.md).
 - [TestRestart](../backend/internal/worker/restart_test.go) queues four jobs through the compiled API, blocks two active consumers and checks Redis isolation. Kill both processes, publish duplicates and a malformed envelope, expire leases and restart. At an 8 MB budget require three small successes, one large controlled failure, six attempts, two expired owners, dead letters and no due intents.
 - [Chrome](../frontend/test/datasets.mjs) exercises keyboard controls, a lost acknowledgement, full coverage, counts, column detail and a delayed response during version switching. For manual verification open Quality profile on the 12-row walkthrough. Expect one null, one empty string, no duplicate rows and a maximum amount of 10.5. To check cancellation, stop the worker, submit, cancel, run again and restart the worker. Only the second request should publish.
 
+## Cleaning walkthrough
+
+Run the full wrapper as for profiles. [Operator tests](../backend/internal/studio/transform_test.go) compare typed values for each operation, including decimals, null keys, invalid dates, duplicate keys and a canceled context. [Publication tests](../backend/internal/studio/cleaning_test.go) upgrade populated 004, fence expired and canceled writers, replay and compare schema, values, checksum and row counts, publish an empty version and verify cascade cleanup. The [HTTP tests](../backend/internal/httpapi/datasets_test.go) check scope, reader restrictions, invalid plans, changed-key conflicts and canary redaction. The [browser test](../frontend/test/datasets.mjs) delays a draft response, loses a submission response and exercises both decisions, execution, lineage and replay.
+
+1. In a temporary project import the CSV below. Open Transform. Dismiss the whitespace fix. Expect zero steps and no new version. Choose New draft, then accept the same fix. Expect one editable trim step.
+2. Add a cast of x to decimal with invalid rows rejected. Deduplicate on id alone. Add a filter keeping x greater than 1.5. Review and run. The cast keeps three rows and rejects two. Deduplication removes one. The filter removes one null. Only 001 and 2.00 remain.
+3. Inspect the saved version's source details. Open input v1 and verify its original checksum. Load run steps from Transform and run unchanged. Check the replay message, matching SHA-256 and distinct versions. Cancel another submission with the worker stopped and confirm no output appears. Restart the worker.
+
+~~~csv
+id,x
+001, 2.00
+001,1
+002,invalid
+003,\N
+004,
+~~~
+
 ## Failure injection
 
 | Interrupt or compete at | Durable assertions after recovery |

@@ -3,6 +3,7 @@ package studio
 import (
 	"context"
 	"errors"
+	"reflect"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -18,6 +19,8 @@ type Attempt struct {
 }
 
 type Job struct {
+	Plan       *Plan      `json:"plan,omitempty"`
+	Output     *Output    `json:"output,omitempty"`
 	ID         string     `json:"id"`
 	Dataset    string     `json:"dataset"`
 	Version    int        `json:"version"`
@@ -36,6 +39,14 @@ type Input struct {
 }
 
 func (s *Store) Submit(ctx context.Context, scope DatasetScope, in Input, key string) (Job, error) {
+	return s.SubmitPlan(ctx, scope, in, key, nil)
+}
+
+func (s *Store) SubmitPlan(ctx context.Context, scope DatasetScope, in Input, key string, plan *Plan) (Job, error) {
+	kind := "full-v1"
+	if plan != nil {
+		kind = "clean-v1"
+	}
 	var id string
 	if !uuid.MatchString(key) {
 		return Job{}, &CSVError{"invalid_key", 0}
@@ -50,16 +61,30 @@ func (s *Store) Submit(ctx context.Context, scope DatasetScope, in Input, key st
 			return err
 		}
 		var previous Input
-		err := tx.QueryRow(ctx, `SELECT id::text,dataset_id::text,version FROM profile_jobs
-  WHERE workspace_id=$1 AND project_id=$2 AND actor=$3 AND request_key=$4`, ws, p, actor, key).Scan(&id, &previous.Dataset, &previous.Version)
+		var original *Plan
+		err := tx.QueryRow(ctx, `SELECT id::text,dataset_id::text,version,plan FROM profile_jobs
+  WHERE workspace_id=$1 AND project_id=$2 AND actor=$3 AND request_key=$4`, ws, p, actor, key).Scan(&id, &previous.Dataset, &previous.Version, &original)
 		if err == nil {
-			if previous != in {
+			if previous != in || !reflect.DeepEqual(original, plan) {
 				return ErrReplay
 			}
 			return nil
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return err
+		}
+		if plan != nil {
+			var schema []Column
+			err = tx.QueryRow(ctx, "SELECT columns FROM dataset_versions WHERE workspace_id=$1 AND project_id=$2 AND dataset_id=$3 AND version=$4", ws, p, in.Dataset, in.Version).Scan(&schema)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrHidden
+			}
+			if err != nil {
+				return err
+			}
+			if _, err = plan.compile(schema); err != nil {
+				return err
+			}
 		}
 		// Serialize admission across projects in the same workspace.
 		if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,4))", ws); err != nil {
@@ -73,10 +98,10 @@ func (s *Store) Submit(ctx context.Context, scope DatasetScope, in Input, key st
 		if full {
 			return ErrCapacity
 		}
-		err = tx.QueryRow(ctx, `INSERT INTO profile_jobs(workspace_id,project_id,dataset_id,version,actor,request_key)
-  SELECT workspace_id,project_id,dataset_id,version,$5,$6 FROM dataset_versions
+		err = tx.QueryRow(ctx, `INSERT INTO profile_jobs(workspace_id,project_id,dataset_id,version,actor,request_key,profiler,plan)
+  SELECT workspace_id,project_id,dataset_id,version,$5,$6,$7,$8 FROM dataset_versions
   WHERE workspace_id=$1 AND project_id=$2 AND dataset_id=$3 AND version=$4 RETURNING id::text`,
-			ws, p, in.Dataset, in.Version, actor, key).Scan(&id)
+			ws, p, in.Dataset, in.Version, actor, key, kind, plan).Scan(&id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrHidden
 		}
@@ -89,11 +114,15 @@ func (s *Store) Submit(ctx context.Context, scope DatasetScope, in Input, key st
 	if err != nil {
 		return Job{}, err
 	}
-	return s.Job(ctx, scope, in, id, false)
+	return s.ReadJob(ctx, scope, in, id, false, kind)
 }
 
 // An empty ID reads the latest request for this exact version.
 func (s *Store) Job(ctx context.Context, scope DatasetScope, in Input, id string, cancel bool) (Job, error) {
+	return s.ReadJob(ctx, scope, in, id, cancel, "full-v1")
+}
+
+func (s *Store) ReadJob(ctx context.Context, scope DatasetScope, in Input, id string, cancel bool, kind string) (Job, error) {
 	var job Job
 	if !uuid.MatchString(in.Dataset) || in.Version < 1 || (id != "" || cancel) && !uuid.MatchString(id) {
 		return job, ErrHidden
@@ -101,9 +130,10 @@ func (s *Store) Job(ctx context.Context, scope DatasetScope, in Input, id string
 	err := s.catalog(ctx, scope, cancel, false, func(tx pgx.Tx) error {
 		args := []any{scope.Workspace, scope.Project, in.Dataset, in.Version}
 		const pinned = "workspace_id=$1 AND project_id=$2 AND dataset_id=$3 AND version=$4"
-		filter := pinned
+		filter := pinned + " AND profiler=$5"
+		args = append(args, kind)
 		if id != "" {
-			filter += " AND id=$5"
+			filter += " AND id=$6"
 			args = append(args, id)
 		}
 		if cancel {
@@ -120,16 +150,16 @@ func (s *Store) Job(ctx context.Context, scope DatasetScope, in Input, id string
 				}
 			}
 		}
-		err := tx.QueryRow(ctx, `SELECT id::text,dataset_id::text,version,profiler,state,created_at,finished_at,result,
+		err := tx.QueryRow(ctx, `SELECT id::text,dataset_id::text,version,profiler,state,created_at,finished_at,plan,CASE WHEN profiler='full-v1' THEN result END,CASE WHEN profiler='clean-v1' THEN result END,
    coalesce((SELECT jsonb_agg(jsonb_build_object('number',attempt,'startedAt',started_at,'endedAt',ended_at,'outcome',outcome) ORDER BY attempt)
     FROM profile_attempts WHERE job_id=j.id),'[]')
-   FROM profile_jobs j WHERE `+filter+" ORDER BY created_at DESC,id LIMIT 1", args...).Scan(&job.ID, &job.Dataset, &job.Version, &job.Profiler, &job.State, &job.CreatedAt, &job.FinishedAt, &job.Result, &job.Attempts)
+   FROM profile_jobs j WHERE `+filter+" ORDER BY created_at DESC,id LIMIT 1", args...).Scan(&job.ID, &job.Dataset, &job.Version, &job.Profiler, &job.State, &job.CreatedAt, &job.FinishedAt, &job.Plan, &job.Result, &job.Output, &job.Attempts)
 		if errors.Is(err, pgx.ErrNoRows) {
 			if id != "" {
 				return ErrHidden
 			}
 			var exists bool
-			if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM dataset_versions WHERE "+pinned+")", args...).Scan(&exists); err != nil {
+			if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM dataset_versions WHERE "+pinned+")", args[:4]...).Scan(&exists); err != nil {
 				return err
 			}
 			if !exists {

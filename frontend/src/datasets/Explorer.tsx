@@ -1,21 +1,19 @@
 import { useEffect, useState } from 'react'
 import { ApiError, message, request } from '../api'
-import { size, type Page, type Values, type Version } from './csv'
+import { size, type Page, type Version } from './csv'
 import { Profile } from './Profile'
-
-export function Cells({ values }: { values: Values }) {
-  return values.map((value, i) => <td key={i}>{value === null
-    ? <span className="marker">Null</span> : value === ''
-      ? <span className="marker blank">Empty</span> : value}</td>)
-}
+import { Cells } from './Cells'
+import { Lineage, Transform } from './Transform'
 
 type Props = {
   path: string; token: string; versions: Version[]; version: Version; canWrite: boolean
-  select: (version: Version) => void; expired: (e: unknown) => void
+  open: (version: number) => void; select: (version: Version) => void; expired: (e: unknown) => void
 }
 
-export function Explorer({ path, token, version, versions, select, expired, canWrite }: Props) {
-  const [quality, setQuality] = useState(false)
+export function Explorer({ path, token, version, versions, select, open, expired, canWrite }: Props) {
+  const [view, setView] = useState('rows')
+  const [started, setStarted] = useState(false)
+  const quality = view === 'quality'
   const [query, setQuery] = useState({ offset: 0, limit: 10, sort: null as number | null, desc: false, search: '' })
   const [filter, setFilter] = useState('')
   const [page, setPage] = useState<Page>()
@@ -55,17 +53,25 @@ export function Explorer({ path, token, version, versions, select, expired, canW
     </div>
     <p className="facts">{version.count.toLocaleString()} rows · {version.width} columns · {size(version.bytes)}</p>
     <details className="source">
-      <summary>Source details</summary>
+      <summary>{version.parent ? 'Derived from v' + version.parent + ' · Run and source details' : 'Source details'}</summary>
       <p>{version.filename} · {new Date(version.createdAt).toLocaleString()}</p>
-      <p>UTF-8 · {version.dialect} · {version.literalNull ? 'No null marker' : 'Null marker: \\N'}</p>
+      {version.parent ? <>
+        <button className="link" onClick={() => open(version.parent!)}>Open input v{version.parent}</button>
+        <Lineage url={path + '/' + version.dataset + '/versions/' + version.parent + '/transforms/' + version.producer}
+          token={token} expired={expired} />
+      </> : <p>UTF-8 · {version.dialect} · {version.literalNull ? 'No null marker' : 'Null marker: \\N'}</p>}
       <p>SHA-256 <code>{version.checksum}</code></p>
     </details>
     <div className="views" role="group" aria-label="Dataset view">
-      <button aria-pressed={!quality} onClick={() => setQuality(false)}>Rows</button>
-      <button aria-pressed={quality} onClick={() => setQuality(true)}>Quality profile</button>
+      <button aria-pressed={view === 'rows'} onClick={() => setView('rows')}>Rows</button>
+      <button aria-pressed={quality} onClick={() => setView('quality')}>Quality profile</button>
+      <button aria-pressed={view === 'transform'} onClick={() => { setStarted(true); setView('transform') }}>Transform</button>
     </div>
     {quality && <Profile url={base + '/profiles'} token={token} canWrite={canWrite} expired={expired} />}
-    <div hidden={quality}>
+    {started && page && <div hidden={view !== 'transform'}>
+      <Transform base={base} columns={page.columns} token={token} canWrite={canWrite} version={version} expired={expired} open={open} />
+    </div>}
+    <div hidden={view !== 'rows' && !!page}>
     <form className="filter" role="search" onSubmit={e => { e.preventDefault(); update({ search: filter }) }}>
       <input type="search" aria-label="Filter rows" placeholder="Find text in any column" maxLength={128}
         value={filter} onChange={e => setFilter(e.target.value)} />

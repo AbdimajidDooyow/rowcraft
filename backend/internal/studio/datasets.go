@@ -26,6 +26,8 @@ type Import struct {
 }
 
 type Version struct {
+	Parent      *int      `json:"parent,omitempty"`
+	Producer    *string   `json:"producer,omitempty"`
 	Dataset     string    `json:"dataset"`
 	Name        string    `json:"name"`
 	Version     int       `json:"version"`
@@ -71,7 +73,7 @@ func (s *Store) CanImport(ctx context.Context, scope DatasetScope) error {
 	return s.catalog(ctx, scope, true, false, func(pgx.Tx) error { return nil })
 }
 
-const versionSQL = `SELECT d.id::text,d.name,v.version,v.filename,v.created_at,
+const versionSQL = `d.id::text,d.name,v.version,v.filename,v.created_at,
  v.row_count,jsonb_array_length(v.columns),octet_length(v.source),v.checksum,v.dialect,v.literal_null
  FROM dataset_versions v JOIN datasets d ON
  (d.workspace_id,d.project_id,d.id)=(v.workspace_id,v.project_id,v.dataset_id)
@@ -80,7 +82,7 @@ const versionSQL = `SELECT d.id::text,d.name,v.version,v.filename,v.created_at,
 func (s *Store) Versions(ctx context.Context, scope DatasetScope) ([]Version, error) {
 	var result []Version
 	err := s.catalog(ctx, scope, false, false, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, versionSQL+" ORDER BY d.name,v.version DESC", scope.Workspace, scope.Project)
+		rows, err := tx.Query(ctx, "SELECT v.parent,v.producer::text,"+versionSQL+" ORDER BY d.name,v.version DESC", scope.Workspace, scope.Project)
 		if err != nil {
 			return err
 		}
@@ -167,7 +169,7 @@ func (s *Store) Publish(ctx context.Context, scope DatasetScope, key string, in 
 				return err
 			}
 		}
-		rows, err := tx.Query(ctx, versionSQL+" AND v.request_key=$3 AND v.imported_by=$4", ws, project, key, actor)
+		rows, err := tx.Query(ctx, "SELECT NULL::integer,NULL::text,"+versionSQL+" AND v.request_key=$3 AND v.imported_by=$4", ws, project, key, actor)
 		if err != nil {
 			return err
 		}
@@ -182,6 +184,14 @@ func (s *Store) Publish(ctx context.Context, scope DatasetScope, key string, in 
 }
 
 func (s *Store) Preview(ctx context.Context, scope DatasetScope, id string, version int, q Query) (Page, error) {
+	parsed, err := s.loadVersion(ctx, scope, id, version)
+	if err != nil {
+		return Page{}, err
+	}
+	return parsed.Page(q)
+}
+
+func (s *Store) loadVersion(ctx context.Context, scope DatasetScope, id string, version int) (*CSV, error) {
 	var data []byte
 	var hash string
 	var columns []Column
@@ -200,18 +210,17 @@ func (s *Store) Preview(ctx context.Context, scope DatasetScope, id string, vers
 		return err
 	})
 	if err != nil {
-		return Page{}, err
+		return nil, err
 	}
-	parsed, err := verifyCSV(ctx, data, hash, columns, opt, count)
-	if err != nil {
-		return Page{}, err
-	}
-	return parsed.Page(q)
+	return verifyCSV(ctx, data, hash, columns, opt, count)
 }
 
 func verifyCSV(ctx context.Context, data []byte, hash string, columns []Column, opt CSVOptions, count int) (*CSV, error) {
 	if checksum(data) != hash {
 		return nil, ErrIntegrity
+	}
+	if opt.Dialect == "typed-v1" {
+		return verifyTyped(ctx, data, hash, columns, count)
 	}
 	for i, col := range columns {
 		if col.Type == "text" {
