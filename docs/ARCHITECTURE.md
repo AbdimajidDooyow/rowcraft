@@ -10,7 +10,17 @@ The [React client](../frontend/src/App.tsx) holds its token in memory. The Vite 
 
 The [dataset adapter](../backend/internal/httpapi/datasets.go) authorizes project access before consuming a bounded CSV body. It shares two slots across inspection, import and preview. [CSV inspection](../backend/internal/studio/csv.go) and [preview](../backend/internal/studio/preview.go) run synchronously. The [catalog](../backend/internal/studio/datasets.go) rechecks authorization for the transactional append. PostgreSQL owns the entire source in this phase. The browser displays the server's sample, schema and page, retaining the selected file for explicit retry. No worker or separate object service is involved.
 
-The rest of this document describes the proposed target. Introduce packages and processes only when their first use case arrives.
+## Implemented execution path
+
+An editor selects a pinned version and submits a profile. The [HTTP adapter](../backend/internal/httpapi/profiles.go) returns a polling location after [admission](../backend/internal/studio/jobs.go) commits a job and dispatch intent. The API has no broker dependency. Readers can retrieve job state, attempts and aggregate results after authorization. Switching versions discards pending UI responses.
+
+[cmd/worker](../backend/cmd/worker/main.go) runs independently. Its [delivery loops](../backend/internal/worker/worker.go) reconnect separately. A dispatcher reaps expired attempts, reserves due work and sends persistent UUID references with mandatory routing and publisher confirms. Two consumers each prefetch one message. They acknowledge after a committed disposition or observation of an existing durable owner or outcome. Uncertain storage errors close the channel for redelivery. Rejected envelopes and processing failures go to a bounded dead queue. PostgreSQL retains terminal failures even when no broker message remains.
+
+The [execution store](../backend/internal/studio/execution.go) fences ownership and rechecks access. Each attempt has a 45-second deadline, one 12-second renewable lease and one heartbeat every second. Lost ownership interrupts the read or CLI. Each process uses a ten-connection pool, two execution slots and a 256 MiB Go soft memory limit. The [profiler](../backend/internal/studio/profile.go) verifies the bounded source, feeds encoded batches of up to 512 rows to an in-memory child over stdin and aggregates all rows. Each child has one query thread, a 128 MB engine budget by default and zero spill. Engine and Go limits do not cap total host RSS. Account separately for native allocations and multiply capacity by replica count. A result is staged only in memory until transactional publication. See [D010](DECISIONS.md).
+
+[Redis](../backend/internal/progress/progress.go) stores only an attempt-scoped percentage for 60 seconds. The API retrieves it after reading the scoped running job. Cache loss gives indeterminate progress. PostgreSQL supplies all outcomes and the final 100 percent.
+
+The remaining graph and bulk artifact designs are proposals.
 
 ## Responsibilities
 
@@ -22,7 +32,7 @@ The rest of this document describes the proposed target. Introduce packages and 
 | Go application modules | Domain invariants, orchestration, transaction boundaries and narrow interfaces to adapters | HTTP, SQL driver or broker types in business rules |
 | Node.js tools | Future SDK generation, integration tooling and client examples from the API contract | A separate interpretation of graph execution or direct metadata writes |
 
-Start with a modular codebase. The API and future cmd/worker entry point should compose the same internal modules. Split a deployable service only with evidence of independent scaling, isolation or ownership needs. Neither a new module nor an entry point implies its own database.
+The API and worker compose the same internal studio module. Split a deployable service only with evidence of independent scaling, isolation or ownership needs.
 
 ## Module ownership
 
@@ -44,6 +54,6 @@ For example, if a worker crashes after writing an object but before committing, 
 
 ## Component selection
 
-PostgreSQL is proposed for authoritative metadata, RabbitMQ for delivery and Redis only for expendable caches or rate counters. Cache keys must include access scope, version and query semantics. A cold cache must preserve correctness. Evaluate broker and cache need separately. Avoid dual systems of record.
+Extend the execution choices in D010 only with evidence. Future query caches must include access scope, version and query semantics. A cold cache must preserve correctness.
 
 Keep telemetry separate from business state. Correlate requests, runs, nodes and attempts without copying dataset contents. [Security](SECURITY.md) owns trust boundaries and [Deployment](DEPLOYMENT.md) owns process topology.

@@ -135,9 +135,48 @@ func TestDatasetAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	view(b, path, 1, 200)
+	profiles := path + "/" + v.Dataset + "/versions/1/profiles"
+	profile := func(method, token, endpoint, k string, status int) studio.Job {
+		t.Helper()
+		req := httptest.NewRequest(method, "/api/v1"+endpoint, nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Idempotency-Key", k)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, req)
+		check(method, endpoint, w, status)
+		var j studio.Job
+		if status == 202 || status == 200 {
+			if json.Unmarshal(w.Body.Bytes(), &j) != nil || j.ID == "" {
+				t.Fatal("missing job")
+			}
+			if status == 202 && w.Header().Get("Location") != "/api/v1"+endpoint+"/"+j.ID {
+				t.Fatal("missing poll path")
+			}
+		}
+		return j
+	}
+	profile("GET", a, profiles, "", 204)
+	profile("POST", b, profiles, key, 403)
+	profile("POST", a, profiles, "bad", 422)
+	j := profile("POST", a, profiles, key, 202)
+	if profile("POST", a, profiles, key, 202).ID != j.ID {
+		t.Fatal("duplicate submission")
+	}
+	second := strings.Replace(profiles, "/1/", "/2/", 1)
+	profile("POST", a, second, key, 409)
+	poll := profiles + "/" + j.ID
+	profile("GET", a, second+"/"+j.ID, "", 404)
+	profile("GET", b, poll, "", 200)
+	profile("DELETE", b, poll, "", 403)
+	if profile("DELETE", a, poll, "", 200).State != "canceled" {
+		t.Fatal("cancel failed")
+	}
+	profile("DELETE", a, poll, "", 200)
 	check("POST", path, upload(b, path, next, key2, replacement, false), 403)
 	if err := store.SetRole(ctx, "alice", "bob", "none"); err != nil {
 		t.Fatal(err)
 	}
 	view(b, path, 1, 404)
+	profile("GET", b, poll, "", 404)
+	profile("GET", b, strings.Replace(poll, path, other, 1), "", 404)
 }

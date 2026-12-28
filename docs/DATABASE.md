@@ -14,6 +14,14 @@ The API role receives SELECT and INSERT only on these tables. A PostgreSQL check
 
 The request digest includes the verified source hash, parse choices, name and replacement target. Replaying identical inputs returns the original version. Retry records live with their versions. A failed transaction rolls back both source and metadata. Confirmed deletion of the enclosing project cascades to both tables. Existing backup copies follow the operator's retention policy.
 
+### Profile ownership
+
+[004_profiles](../backend/internal/studio/migrations/004_profiles.sql) adds three empty tables and indexes. It takes a brief foreign key lock on dataset_versions and rewrites no source records. The composite input reference is also the lineage edge. The only output slot is a bounded JSONB object on profile_jobs, present exactly on success. Project deletion cascades through versions, jobs, attempts and intents. Scope, actor and key identify one submission until deletion. The only variable inputs are dataset and version, compared directly under the project lock. A workspace advisory lock orders concurrent quota checks across projects.
+
+One profile_outbox row is inserted with the job. Workers use a due-time index and SKIP LOCKED, reserve for five seconds and publish outside locks. A matching generation confirm postpones redispatch for 30 seconds. Claim clears the due time, increments the generation and records an increasing attempt token. A duplicate cannot claim a running, premature or terminal job. The expiry index drives reclamation. Failure or expiry ends the attempt and either rearms the same intent or records terminal failure. The job row lock orders completion against cancellation. Finalization checks token, live editor rights and database time before committing state, attempt outcome and aggregate together. Stale and canceled attempts have no output to collect.
+
+The history index serves newest-first scoped lookups. The partial capacity index counts outstanding work. Apply [runtime grants](../scripts/dev-grants.sql) after migration. The API inserts requests and cancels jobs. The worker can read immutable sources, maintain attempts and publish, with no session or source write privileges.
+
 ### Operator procedure
 
 See [README](../README.md) for commands. Use a dedicated database and trusted schema with no other writers. Keep ownership and DDL privileges with the operator. For a separate runtime role grant schema usage, SELECT on principals, sessions, workspaces, memberships and projects, INSERT and DELETE on sessions and projects, and UPDATE on project name and revision. For locking reads include column-level UPDATE on principals.username, memberships.role and sessions.digest. Never distribute database credentials to studio users.
@@ -22,7 +30,7 @@ The [migration runner](../backend/internal/studio/database.go) serializes upgrad
 
 ## Proposed extensions
 
-The model below describes future storage, processing and lineage beyond the implemented tables above. Resolve [open decisions](DECISIONS.md) before introducing distributed execution.
+The model below describes future storage, processing and lineage beyond the implemented tables above.
 
 ## Logical relationships
 

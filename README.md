@@ -2,7 +2,7 @@
 
 Rowcraft is a free, open-source visual data engineering studio in development. Its central workflow will let users turn data cleanup and analysis into reusable visual pipelines. Core functionality must be usable without paid APIs or commercial subscriptions.
 
-**Phase 03** adds bounded CSV import, schema inspection, immutable versions and a searchable, sortable explorer. Owners and editors can import and replace. Readers can browse authorized versions. Profiling, workers and pipelines remain planned. See [current progress](docs/PROGRESS.md).
+**Phase 04** adds durable profiling to the CSV explorer. Open a version, choose **Quality profile** and **Run profile**. Inspect missing values, duplicate rows, type violations, unusual numeric ranges and the attempt history. Choose a column for its distribution. Owners and editors can run and cancel. Readers can view results. See [current progress](docs/PROGRESS.md).
 
 ### Explore a CSV
 
@@ -12,24 +12,26 @@ The synchronous ceiling is 4 MiB. Read [CSV limits and semantics](docs/API.md#cs
 
 ## Local development
 
-Use Git, Node.js 22.14.0 with npm 10.9.2, Go 1.27.5 and Docker Compose v2 or later with a local Linux container engine. On Windows, start Docker Desktop and open a fresh terminal with Docker and Go on PATH. This release targets local use on a trusted machine.
+Use Git, Node.js 22.14.0 with npm 10.9.2, Go 1.27.5 and Docker Compose v2 or later with a local Linux container engine. Setup needs curl and tar on Windows x64 or curl and unzip on glibc Linux x64. On Windows, start Docker Desktop and open a fresh terminal with Docker and Go on PATH. This release targets local use on a trusted machine.
 
 ### Persistent setup with Compose
 
-Run from the repository root. The first command starts PostgreSQL 17, waits for health, runs migrations and provisions the `developer` workspace. The second starts the Go API on the host.
+Run from the repository root. The first command starts PostgreSQL 17, RabbitMQ and Redis, installs a verified DuckDB CLI, runs migrations and provisions the `developer` workspace. The second starts the Go API on the host.
 
 ```sh
 node scripts/dev.mjs setup
 node scripts/dev.mjs api
 ```
 
-Start the studio in a second terminal as described below. Sign in using the contents of `.local/developer.key`. In PowerShell use `Get-Content -Raw .local/developer.key | Set-Clipboard` and clear the clipboard after pasting. Treat this key and both password files as private. Setup can be rerun without rotating credentials.
+Run `node scripts/dev.mjs worker` in a second terminal and start the studio in a third as described below. Without the worker, accepted jobs stay queued. Sign in using the contents of `.local/developer.key`. In PowerShell use `Get-Content -Raw .local/developer.key | Set-Clipboard` and clear the clipboard after pasting. Treat all files under .local as private. Setup can be rerun without rotating credentials.
 
-Setup copies [.env.example](.env.example) to `.env` if absent. Default loopback ports are 55432 for PostgreSQL and 18080 for the API. Run `docker compose ps` to check health. Stop with `docker compose stop postgres` and resume with `node scripts/dev.mjs setup`. The named volume persists across restarts. **Never use `down -v` on a catalog you want to keep.** See [local operations](docs/DEPLOYMENT.md) for backups and recovery.
+Setup copies [.env.example](.env.example) to `.env` if absent. Default loopback ports are 55432 for PostgreSQL, 55672 for RabbitMQ, 56379 for Redis and 18080 for the API. Run `docker compose ps` to check health. Stop with `docker compose stop` and resume with `node scripts/dev.mjs setup`. Named volumes persist across restarts. **Never use `down -v` on a catalog you want to keep.** See [local operations](docs/DEPLOYMENT.md) for backups and recovery.
 
 Use `node scripts/dev.mjs admin` followed by an operator command such as `create bob` or `role developer bob reader`. This keeps the operator connection separate from the API's restricted role.
 
-### Alternative setup with existing PostgreSQL
+### Alternative API-only setup with existing PostgreSQL
+
+Use [worker configuration](docs/DEPLOYMENT.md#phase-04-upgrade) for profiling with this setup.
 
 Create an empty database named `rowcraft` owned by a dedicated local PostgreSQL role. Set `ROWCRAFT_DATABASE_URL` in the backend terminal to its connection URL. For example, use `postgres://rowcraft@127.0.0.1:5432/rowcraft?sslmode=disable` with a local password file. Keep secrets outside source control. Restrict unencrypted connections to loopback. See [Database](docs/DATABASE.md) for permissions.
 
@@ -67,7 +69,7 @@ With Compose setup, check [the local health probe](http://127.0.0.1:18080/health
 
 ### Verify
 
-Run `node scripts/dev.mjs check` from the root with Docker, Bash (Git for Windows on Windows), Chrome and a compatible C compiler. This runs the shared suite against a separate temporary PostgreSQL instance. No development setup or keys are required. See [Testing](docs/TESTING.md) for direct checks.
+Run `node scripts/dev.mjs check` from the root with Docker, Bash (Git for Windows on Windows), Chrome and a compatible C compiler. This runs the shared suite against separate temporary PostgreSQL, RabbitMQ and Redis instances. No development setup or keys are required. Stop Vite first on Windows to release npm file locks. See [Testing](docs/TESTING.md) for direct checks.
 
 ## Repository guide
 

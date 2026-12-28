@@ -67,7 +67,44 @@ export async function verifyDatasets(page) {
   await page.getByText('0099', { exact: true }).waitFor()
   await versions.selectOption('1')
   await page.getByText('0001', { exact: true }).waitFor()
+  await enter('Quality profile')
+  await page.getByText('No profile yet').waitFor()
+  await page.route('**/versions/1/profiles', async route => {
+    assert.equal((await route.fetch()).status(), 202)
+    await route.abort()
+  }, { times: 1 })
+  await enter('Run profile')
+  await enter('Retry')
+  await page.getByText('Profile complete').waitFor()
+  await page.getByText(/All 23 rows/).waitFor()
+  await enter('group')
+  await page.getByText('Mean (rounded)').waitFor()
+  const note = page.getByRole('table', { name: 'Column statistics' }).getByRole('row').filter({ hasText: 'note' })
+  assert.deepEqual(await note.locator('td').allTextContents(), ['text','3','19','1','1','0','0'])
+  for (const width of [360, 1200]) {
+    await page.setViewportSize({ width, height: 800 })
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  }
+  let release
+  const held = new Promise(resolve => { release = resolve })
+  let intercepted
+  const started = new Promise(resolve => { intercepted = resolve })
+  await page.route('**/versions/1/profiles', async route => {
+    const response = await route.fetch()
+    intercepted()
+    await held
+    await route.fulfill({ response })
+  }, { times: 1 })
+  await enter('Rows')
+  await enter('Quality profile')
+  await started
   await versions.selectOption('2')
+  await enter('Quality profile')
+  await page.getByText('No profile yet').waitFor()
+  release()
+  await page.waitForLoadState('networkidle')
+  assert.equal(await page.getByText('Profile complete').count(), 0)
+  await enter('Rows')
   await page.getByText('0099', { exact: true }).waitFor()
   for (const width of [360, 1200]) {
     await page.setViewportSize({ width, height: 800 })

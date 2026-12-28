@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"context"
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -12,6 +14,7 @@ import (
 
 	"rowcraft/internal/studio"
 	"rowcraft/internal/testdb"
+	"rowcraft/internal/worker"
 )
 
 func fixture(t *testing.T) (*studio.Store, *http.ServeMux) {
@@ -161,6 +164,13 @@ func TestBrowser(t *testing.T) {
 	}
 	s, mux := fixture(t)
 	server := httptest.NewServer(mux)
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		worker.Worker{Store: s, Broker: os.Getenv("ROWCRAFT_TEST_AMQP_URL"), Engine: os.Getenv("ROWCRAFT_DUCKDB"), Queue: "browser." + rand.Text()}.Run(ctx)
+	}()
+	defer func() { cancel(); <-done }()
 	defer server.Close()
 	key, err := s.Provision(t.Context(), "demo", false)
 	if err != nil {

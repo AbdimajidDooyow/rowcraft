@@ -2,7 +2,7 @@
 
 ## Current local boundary
 
-For [Compose development](DEPLOYMENT.md), setup creates two independent random 32-byte database passwords and saves the developer key separately in the ignored .local directory. On creation the helper restricts the directory to the current Windows user and SYSTEM or uses mode 0700 on Unix. Check permissions yourself if supplying an existing directory. Compose mounts the database secrets into PostgreSQL. Only the restricted role URL goes to the API. The operator connection is for migrations and account administration. Host processes and Docker administrators remain trusted. Do not expose the listener, share the files or publish resolved environment dumps.
+For [Compose development](DEPLOYMENT.md), setup creates independent random 32-byte passwords for PostgreSQL administration, API, worker, broker and cache. It saves the developer key separately in the ignored .local directory. On creation the helper restricts the directory to the current Windows user and SYSTEM or uses mode 0700 on Unix. Check permissions yourself if supplying an existing directory. Compose mounts the database secrets into PostgreSQL. The operator connection is for migrations and account administration. Host processes and Docker administrators remain trusted. Do not expose the listener, share the files or publish resolved environment dumps.
 
 [D006](DECISIONS.md) defines the initial trust and retention model. Only run the API and Vite on trusted loopback. The operator controls database access and is responsible for distributing keys outside logs and shell history. Operators should capture the one-time key output privately. Rotate a suspected exposed key immediately and verify previous sessions fail. The public process probe exposes no workspace information.
 
@@ -26,6 +26,14 @@ Treat all uploads as untrusted. Only an owner or editor may inspect or submit. R
 Reader access is resolved on every list and version request. The project and workspace must match even for a known dataset UUID. Confirmed bytes are checked on write and on preview. If verification fails, stop relying on the affected version and restore an independently verified backup into isolation. Checksums detect corruption and do not establish trust against a privileged operator. Protect the volume and backups as private data.
 
 This release does not provide public hosting, login throttling, centralized auditing or hardened tenant isolation from the database operator. Resolve those requirements and transport security before expanding the trust boundary.
+
+### Worker trust boundary
+
+The API and worker have separate PostgreSQL logins. Both are trusted services. PostgreSQL locking reads require column update permission on membership role. Protect those credentials accordingly. The worker receives no sign-in key or session grants. The local bootstrap RabbitMQ user controls this dedicated broker. Bind broker and Redis only to loopback. Exclude local credentials, generated archives, database backups, AMQP bodies and Redis URLs from diagnostics. Use a separate broker identity and restricted vhost before shared hosting.
+
+Messages contain one opaque UUID with a versioned type. No source, credentials or SQL travel through the queue. The worker checks ownership or editor membership before loading data and again under lock at publication. A removed grant fences results. Signing out revokes the session while previously submitted authorized work can continue. The API scopes reads, cancellation and progress to the selected version. Redis retains no data values. Its keys combine globally unique job ID and attempt.
+
+The CLI receives fixed statements on stdin with allowlisted memory settings and base64-encoded lists. It skips init scripts, disables external access, automatic extension installation and loading, locks configuration and disables spill. Neither SQL nor stderr enters logs. A job can occupy one process slot until its deadline. DuckDB budgets constrain engine allocations, not total native memory. Isolate the host from untrusted tenants. Apply external CPU and memory controls before expanding this profile.
 
 The additional controls and review scenarios below are proposals for future capabilities.
 

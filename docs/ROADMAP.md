@@ -30,7 +30,7 @@ Resolve O03 (see [D009](DECISIONS.md)). Deliver CSV import, immutable source ver
 
 ## 04 · Durable execution and profiling
 
-Resolve O04. Introduce worker execution with profiling as its first workload. Move expensive imports onto the durable path as limits expand (F04, F08, Q02–Q04).
+Resolve O04 (see [D010](DECISIONS.md)). Introduce worker execution with profiling as its first workload. Move expensive imports onto the durable path as limits expand (F04, F08, Q02–Q04).
 
 - Match known counts and label sampling. Complete the [failure injection matrix](TESTING.md) with durable assertions. Observe bounded retries, cancellation and recovery with one published profile per logical request.
 - Restart both processes during a queued workload. Every accepted request reaches an explainable terminal state after recovery. Demonstrate that an oversized job cannot consume the entire queue's capacity.

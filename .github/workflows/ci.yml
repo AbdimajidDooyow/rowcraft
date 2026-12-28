@@ -23,5 +23,5 @@ jobs:
         with:
           node-version: '22.14.0'
           package-manager-cache: false
-      - name: Run verification with isolated PostgreSQL and race detection
+      - name: Run verification with isolated PostgreSQL, RabbitMQ, Redis and race detection
         run: node scripts/dev.mjs check

@@ -9,7 +9,67 @@ x-postgres: &postgres
     retries: 20
     start_period: 5s
 
+x-rabbit: &rabbit
+  image: rabbitmq:4-alpine@sha256:7238c0fb55d0f18f338b675113e8d09222a2bf9749cd3bccc74e88a8fae99151
+  hostname: rabbit
+  mem_limit: 512m
+  cpus: 1
+  entrypoint: ["/bin/sh", "-ec"]
+  command:
+    - |
+      export RABBITMQ_DEFAULT_USER=rowcraft
+      export RABBITMQ_DEFAULT_PASS="$${ROWCRAFT_TEST_PASSWORD:-$$(cat /run/secrets/rabbit_password)}"
+      exec docker-entrypoint.sh rabbitmq-server
+  healthcheck:
+    test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+    interval: 5s
+    timeout: 8s
+    retries: 12
+
+x-redis: &redis
+  image: redis:7.2-alpine@sha256:2f66de68111e64c3927859f158f8e666066dae2b97d9f82770a6f37a5aa1c335
+  mem_limit: 96m
+  cpus: 0.5
+  tmpfs: [/data]
+  entrypoint: ["/bin/sh", "-ec"]
+  command:
+    - |
+      password="$${ROWCRAFT_TEST_PASSWORD:-$$(cat /run/secrets/redis_password)}"
+      printf 'requirepass %s\n' "$$password" | docker-entrypoint.sh redis-server - --save "" --appendonly no --maxmemory 32mb --maxmemory-policy allkeys-lru
+  healthcheck:
+    test: ["CMD-SHELL", "REDISCLI_AUTH=\"$${ROWCRAFT_TEST_PASSWORD:-$$(cat /run/secrets/redis_password)}\" redis-cli ping | grep -q PONG"]
+    interval: 3s
+    retries: 12
+
 services:
+  rabbit:
+    <<: *rabbit
+    restart: unless-stopped
+    secrets: [rabbit_password]
+    ports: ["127.0.0.1:${ROWCRAFT_AMQP_PORT:-55672}:5672"]
+    volumes: [rabbit_data:/var/lib/rabbitmq]
+    networks: [development]
+  redis:
+    <<: *redis
+    restart: unless-stopped
+    secrets: [redis_password]
+    ports: ["127.0.0.1:${ROWCRAFT_REDIS_PORT:-56379}:6379"]
+    networks: [development]
+  rabbit-test:
+    <<: *rabbit
+    profiles: [test]
+    environment:
+      ROWCRAFT_TEST_PASSWORD: ${ROWCRAFT_TEST_PASSWORD:-}
+    ports: ["127.0.0.1::5672"]
+    tmpfs: [/var/lib/rabbitmq]
+    networks: [testing]
+  redis-test:
+    <<: *redis
+    profiles: [test]
+    environment:
+      ROWCRAFT_TEST_PASSWORD: ${ROWCRAFT_TEST_PASSWORD:-}
+    ports: ["127.0.0.1::6379"]
+    networks: [testing]
   postgres:
     <<: *postgres
     restart: unless-stopped
@@ -20,6 +80,7 @@ services:
     secrets:
       - postgres_password
       - api_password
+      - worker_password
     ports:
       - "127.0.0.1:${ROWCRAFT_POSTGRES_PORT:-55432}:5432"
     volumes:
@@ -41,12 +102,19 @@ services:
 
 volumes:
   postgres_data:
+  rabbit_data:
 
 networks:
   development:
   testing:
 
 secrets:
+  worker_password:
+    file: ./.local/worker.password
+  rabbit_password:
+    file: ./.local/rabbit.password
+  redis_password:
+    file: ./.local/redis.password
   postgres_password:
     file: ./.local/postgres.password
   api_password:

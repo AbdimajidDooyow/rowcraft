@@ -43,6 +43,27 @@ An inspection options example before percent encoding is `{"dialect":"auto","lit
 - Inference considers all nonempty, non-null values. Lowercase true/false, valid YYYY-MM-DD dates, signed base-ten integers and decimals without plus signs, exponents or padded whole parts are recognized. Numeric recognition stops at 64 characters. Mixed integers and decimals widen to decimal. Incompatible or unobserved values default to text. Row values are always strings or null.
 - Search is a case-insensitive substring across non-null fields. Sort uses exact numeric comparison or lexical order. Empty strings sort before nonempty values ascending. Nulls are always last. Equal values keep source order. Fixed versions and source ordinals make offset paging deterministic. Change the offset back to zero when changing sort or filter.
 
+## Quality profiles
+
+Append `/{dataset}/versions/{version}/profiles` to the dataset base above. Use a positive version and lowercase UUIDs. All routes reauthorize the exact workspace, project and version. Readers can inspect. Owners and editors can submit and cancel. See [OpenAPI](../backend/openapi.json).
+
+| Request | Response |
+| --- | --- |
+| POST with no body and a new Idempotency-Key UUID | 202 with the job and Location. Retry a lost response with the same key. |
+| GET collection | 200 with the newest job for this version, or 204 if none. |
+| GET /{job} | 200 with current state, attempt history and successful result. Poll this URL while queued or running. |
+| DELETE /{job} | 200 with the observed terminal job. Repeats are safe. A completed job remains available. |
+
+The request identity covers principal, workspace, project and the profile operation. Retain keys until project deletion. Reusing one for another dataset or version returns 409. Missing or malformed keys return 422. A POST body returns 400. Outstanding requests are capped at eight per principal per workspace and sixteen per workspace (429). Replays do not spend a slot. Authentication, reader and hidden resource failures return 401, 403 and 404 respectively.
+
+Jobs progress from queued to running and then succeeded, failed or canceled. Expired leases and transient interruptions requeue with bounded backoff for at most three attempts. A deliberate rerun creates a fresh job. Each attempt has a number, timestamps and safe outcome. Integrity, revoked access, timeout and exhausted analytical budgets fail closed. A running progress value of zero means no recent measurement. Other percentages mark stages (read, engine, columns). Only a committed result reaches 100. Cancellation immediately fences publication. The worker checks every second.
+
+### full-v1 statistics
+
+Profiles cover all source rows, independent of the displayed page or search. Method is full. Rows and counts are exact. Distinct counts use decoded strings and exclude nulls. Empty strings participate. Repeated values count copies after the first non-null occurrence. Duplicate rows compare the entire tuple including null positions and count copies after the first. Whitespace counts values changed by trimming. Maximum length counts Unicode code points.
+
+A strict majority of non-null, nonempty values matching the CSV number, date or boolean rules establishes a diagnostic expectation independent of the saved type. Other present values violate it. Without a majority the expectation is empty. For majority numbers, use only valid values for the range. Min, max, median and nearest-rank quartiles are exact decimal strings. Mean rounds to six places, halves away from zero. At four or more valid numbers flag values strictly outside Q1 − 1.5 × IQR through Q3 + 1.5 × IQR, where IQR is Q3 − Q1. Counts can overlap across rules.
+
 ## Proposed product API
 
 All resource, error and client conventions below apply to future product endpoints. Extend OpenAPI with their types, errors and examples before generating clients.

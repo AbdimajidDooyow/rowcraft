@@ -2,13 +2,16 @@
 
 ## Local Compose operations
 
-[Compose](../compose.yaml) owns PostgreSQL only. Keep Go and Vite on the host for local iteration. [Setup](../scripts/dev.mjs) uses the existing admin command and [runtime grants](../scripts/dev-grants.sql). Run the [README commands](../README.md) from the root against a local Docker context. Use one development checkout per Compose project. The default project is rowcraft.
+[Compose](../compose.yaml) owns PostgreSQL, RabbitMQ and Redis. Keep Go and Vite on the host for local iteration. [Setup](../scripts/dev.mjs) uses the existing admin command and [runtime grants](../scripts/dev-grants.sql). Run the [README commands](../README.md) from the root against a local Docker context. Use one development checkout per Compose project. The default project is rowcraft.
 
 | Resource | Purpose |
 | --- | --- |
 | rowcraft_postgres_data | Persistent PostgreSQL 17 data at /var/lib/postgresql/data |
 | rowcraft_development | Dedicated bridge network for local dependencies |
 | postgres | Database rowcraft_dev with loopback publishing and SCRAM authentication |
+| rabbit | Persistent rowcraft_rabbit_data volume, stable node name, one CPU and 512 MiB container limit |
+| redis | Ephemeral progress, no AOF or snapshots, 32 MB LRU eviction, half a CPU and 96 MiB container limit |
+| rabbit-test, redis-test | Test-only random loopback ports and credentials on the separate test network with memory-backed data |
 | postgres-test | Opt-in test profile, random project and loopback port, separate network and memory-backed data directory |
 
 The image is pinned to the PostgreSQL 17.12 Bookworm digest in Compose. Review upstream patches and test an upgrade on a restored copy before changing the pin. Never attach the volume to a different PostgreSQL major version without a migration plan.
@@ -16,9 +19,9 @@ The image is pinned to the PostgreSQL 17.12 Bookworm digest in Compose. Review u
 ### Start, verify and stop
 
 1. Run `node scripts/dev.mjs setup` before starting the API. Docker starts PostgreSQL on the configured loopback port, waits for TCP readiness and restarts it unless manually stopped. The migration and grant steps require authenticated access. The TCP probe alone cannot confirm schema state.
-2. Run `node scripts/dev.mjs api` and `npm run dev` in frontend in separate terminals. Confirm the health probe and sign in. After a port change rerun setup and restart both host processes.
+2. Run `node scripts/dev.mjs api`, `node scripts/dev.mjs worker` and, in frontend, `npm run dev` in separate terminals. Confirm the health probe and sign in. After a port change rerun setup and restart all host processes.
 3. For a persistence check, create a temporary project, run `docker compose restart postgres` and then `docker compose up -d --wait postgres`. Refresh workspaces, verify the same revision and delete the probe. For a stronger check, recreate the container using `docker compose up -d --force-recreate --wait postgres`. Expect brief downtime.
-4. Stop the host processes with Ctrl+C. Use `docker compose stop postgres` or `docker compose down` without volume removal. Treat volume deletion and Docker volume pruning as destructive.
+4. Stop the host processes with Ctrl+C. Use `docker compose stop` or `docker compose down` without volume removal. Treat volume deletion and Docker volume pruning as destructive.
 
 ### Backup and recovery
 
@@ -32,7 +35,15 @@ Back up the existing database. Rerun `node scripts/dev.mjs setup` to apply 003 a
 
 In an isolated restore, confirm every version's byte count and compare `encode(sha256(source),'hex')` with checksum and the original file's independently recorded digest. Verify that earlier versions can be previewed and that a reader still cannot write. Do not connect integration tests to the development catalog. A restore includes session state, so revoke restored sessions before returning a recovered service to users.
 
-When later phases authorize additional services, give each its own health check, credentials and storage lifecycle. Join the development network only when needed. Keep disposable services on a separate test network. Do not publish ports beyond loopback.
+### Phase 04 upgrade
+
+Stop writes and back up the database and original credentials first. Run setup to add 004, the worker role and new private passwords. PostgreSQL and RabbitMQ initialize credentials on first start. Restore missing files before startup. Preserve the RabbitMQ hostname and volume together. Redis can restart empty. Restart both Go processes with the same code. The Phase 03 API can still read sources, but cannot monitor new jobs. On rollback pause submissions, drain workers, retain all tables and prefer forward repair.
+
+For direct operation set ROWCRAFT_DATABASE_URL separately for each role. Supply ROWCRAFT_REDIS_URL to both processes, ROWCRAFT_AMQP_URL and the absolute ROWCRAFT_DUCKDB executable path only to the worker. Start it from backend with `go run ./cmd/worker`. The default CLI budget is 128 MB per slot. To test exhaustion set ROWCRAFT_DUCKDB_MB between 8 and 128. Setup and check verify the 1.5.4 archive against its pinned digest in backend/bin. Provision once before disconnected use. Never share cache or broker credentials with browser processes.
+
+Check `docker compose ps` and `docker compose exec rabbit rabbitmqctl list_queues name messages consumers`. Expect two consumers per worker on rowcraft.profile.v1. A healthy API alone says nothing about queue progress. Inspect the age of the oldest unfinished profile_jobs.created_at, due intents and attempt outcomes without selecting source or result values. On rising age or repeated expiry verify workers, disk alarms and broker connectivity. On integrity failure pause new processing and check the backup. The queue rejects publishes above 1024 messages. The .dead queue retains up to 256 rejected messages. Treat it as diagnostic. Inspect durable errors, correct the cause and submit a fresh request instead of blindly replaying dead letters.
+
+After interruption the worker reconnects and reclaims overdue work. A restored catalog contains the authoritative job, input and dispatch history. Use a fresh isolated broker and cache on restore. Wait for lease and confirmation windows before diagnosing lost work. Compare checksums, successful job counts, attempts and authorized reads. Broker contents and Redis keys need no restore.
 
 ## Current verification workflow
 

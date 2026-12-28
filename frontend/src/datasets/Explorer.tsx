@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ApiError, message, request } from '../api'
 import { size, type Page, type Values, type Version } from './csv'
+import { Profile } from './Profile'
 
 export function Cells({ values }: { values: Values }) {
   return values.map((value, i) => <td key={i}>{value === null
@@ -9,17 +10,19 @@ export function Cells({ values }: { values: Values }) {
 }
 
 type Props = {
-  path: string; token: string; versions: Version[]; version: Version
+  path: string; token: string; versions: Version[]; version: Version; canWrite: boolean
   select: (version: Version) => void; expired: (e: unknown) => void
 }
 
-export function Explorer({ path, token, version, versions, select, expired }: Props) {
+export function Explorer({ path, token, version, versions, select, expired, canWrite }: Props) {
+  const [quality, setQuality] = useState(false)
   const [query, setQuery] = useState({ offset: 0, limit: 10, sort: null as number | null, desc: false, search: '' })
   const [filter, setFilter] = useState('')
   const [page, setPage] = useState<Page>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(true)
-  const url = path + '/' + version.dataset + '/versions/' + version.version + '/preview'
+  const base = path + '/' + version.dataset + '/versions/' + version.version
+  const url = base + '/preview'
   const { offset, limit, sort, desc, search } = query
   useEffect(() => {
     let current = true
@@ -57,6 +60,12 @@ export function Explorer({ path, token, version, versions, select, expired }: Pr
       <p>UTF-8 · {version.dialect} · {version.literalNull ? 'No null marker' : 'Null marker: \\N'}</p>
       <p>SHA-256 <code>{version.checksum}</code></p>
     </details>
+    <div className="views" role="group" aria-label="Dataset view">
+      <button aria-pressed={!quality} onClick={() => setQuality(false)}>Rows</button>
+      <button aria-pressed={quality} onClick={() => setQuality(true)}>Quality profile</button>
+    </div>
+    {quality && <Profile url={base + '/profiles'} token={token} canWrite={canWrite} expired={expired} />}
+    <div hidden={quality}>
     <form className="filter" role="search" onSubmit={e => { e.preventDefault(); update({ search: filter }) }}>
       <input type="search" aria-label="Filter rows" placeholder="Find text in any column" maxLength={128}
         value={filter} onChange={e => setFilter(e.target.value)} />
@@ -96,5 +105,6 @@ export function Explorer({ path, token, version, versions, select, expired }: Pr
         </div>
       </footer>
     </div>}
+    </div>
   </section>
 }

@@ -1,5 +1,15 @@
 # Project progress
 
+## 2026-12-28 · Phase 04 complete · Durable execution and profiling
+
+[D010](DECISIONS.md) resolves O04. Delivered F04 and the single-workload portions of F08, Q02–Q05. The [profile API](API.md#quality-profiles) and keyboard studio bind a full scan to an immutable CSV version. PostgreSQL owns fenced attempts, cancellation, outbox and publication. Independent Go consumers use RabbitMQ for confirmed delivery, Redis for temporary progress and DuckDB for exact counts. The import ceiling remains 4 MiB.
+
+**Verification.** On Windows x64 with Go 1.27.5, LLVM-MinGW, Chrome, Node 22.14.0 and Docker Desktop, `CI=true node scripts/dev.mjs check` passed from a clean Git index copy. Both builds, locked installs, module checks, formatting, vet, Go tests, browser checks and race tests passed. The [fault tests](TESTING.md#profile-verification) exercised the full interruption matrix, duplicate messages, real process kills, permission changes, cancellation of blocked reads, concurrent claims and engine exhaustion. All four restart requests terminated with three published results, one resource failure and two expired attempts. The disposable stacks were removed. `actionlint`, `npm audit` and `govulncheck ./...` passed. Hosted results are available in the [Verify workflow](https://github.com/AbdimajidDooyow/rowcraft/actions/workflows/ci.yml).
+
+Backed up the persistent catalog before migration. The original project and version counts, version identity and checksum summary matched after setup and after restoring the backup into a network-disabled PostgreSQL 17 container and applying 004. No source hash mismatches. A restricted-role Chrome walkthrough at 360 and 1200 pixels confirmed statistics and keyboard selection. With RabbitMQ and Redis stopped, the API accepted a job, canceled it and accepted a fresh run. Restarting RabbitMQ let it finish while Redis remained offline. Restored all services and removed only the exercise projects.
+
+**Limits.** Full scans of bounded sources only. The local worker has two slots, engine limits and a soft Go memory budget. No hard host RSS guarantee, large-file benchmark, external artifact storage or multi-node execution is claimed. No transformations or recommendations. Phase 05 remains unstarted. Resolve O05 when assigned.
+
 ## 2026-12-28 · Phase 03 complete · Import and exploration
 
 [D009](DECISIONS.md) resolves O03. Implemented F02 and F03 for bounded UTF-8 CSV, F09 for immutable source history, and the keyboard import and preview path of Q05. The [studio walkthrough](TESTING.md#manual-csv-walkthrough) covers the import form, validation, sample, sorting, filters, paging, replacement and old-version retrieval. The [contract](API.md#csv-import-and-exploration) defines limits, null handling and retry behavior.

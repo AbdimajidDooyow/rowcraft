@@ -2,7 +2,7 @@
 
 ## Current baseline
 
-For the complete Docker-backed suite, run `node scripts/dev.mjs check`. It starts a unique Compose project with only postgres-test, generates a disposable password, discovers a random loopback port and supplies the test URL to the existing checks. The container uses tmpfs and a separate network. The wrapper tears down the test project on completion or failure. If forcibly interrupted, identify only the matching rowcraft-check project with `docker compose ls` and remove it with `docker compose -p PROJECT --profile test down`.
+For the complete Docker-backed suite, run `node scripts/dev.mjs check`. It starts postgres-test, rabbit-test and redis-test in a unique Compose project with disposable credentials, random loopback ports, tmpfs and a separate network. It installs the verified DuckDB CLI and passes test URLs to the shared script. The wrapper tears down the test project on completion or failure. If forcibly interrupted, identify only the matching rowcraft-check project with `docker compose ls` and remove it with `docker compose -p PROJECT --profile test down`.
 
 Run `bash scripts/check.sh` from the repository root using the [documented toolchain](../README.md). The [verification script](../scripts/check.sh) checks formatting, `go mod tidy -diff`, module integrity, the API build, vet and uncached Go tests. It runs the race detector when cgo is enabled and fails in CI if cgo is disabled. Use a compatible C compiler for race checks, such as LLVM-MinGW with `CC=clang` and `CGO_ENABLED=1` on Windows. Ordinary API builds have no C dependency.
 
@@ -75,6 +75,16 @@ Add a failing regression test before a defect fix when feasible. Run Go race che
 - Orders with IDs 001, 002, 003 and amounts 10.00, null, 12.50 should preserve the IDs as text. A sum ignoring nulls is 22.50. Counting all orders gives three and counting present amounts gives two.
 - Compare keys 1, 2, 3 with 2, 3, 4. Change the value for key 2 only. Expect one addition, one removal, one change and one unchanged record. Repeat with duplicate keys and verify the stated ambiguity policy.
 - Add a quoted newline, invalid date, Unicode header, empty field and formula-like cell. Assert explicit parsing policy and both machine and spreadsheet export behavior. Compare typed values rather than relying solely on rendered snapshots.
+
+## Profile verification
+
+Use `CI=true node scripts/dev.mjs check` with the [prerequisites](../README.md). The wrapper is required for full coverage. Standalone Go runs without the test database, broker, cache, DuckDB CLI and process flags skip environment-dependent tests. The process test kills only its own compiled binaries. Use disposable services exclusively.
+
+- [TestProfile](../backend/internal/studio/profile_test.go) exercises null markers, empty and repeated values, padded IDs, Unicode, an invalid date, CLI-like strings, numeric outliers and real memory exhaustion. It compares a 1 MB budget with the default 128 MB and prohibits spill.
+- [TestExecution](../backend/internal/studio/execution_test.go) upgrades a populated 003 database and checks the matrix below. It advances database deadlines explicitly, stages in memory, races cancellation and finalization, checks renewed and expired leases, inspects attempt history and verifies project cleanup.
+- [TestDelivery](../backend/internal/worker/delivery_test.go) interrupts the confirm path against a real broker, closes the cache, blocks both worker reads and cancels one. Inspect PostgreSQL lock waits before releasing the other. Repeat under the race detector.
+- [TestRestart](../backend/internal/worker/restart_test.go) queues four jobs through the compiled API, blocks two active consumers and checks Redis isolation. Kill both processes, publish duplicates and a malformed envelope, expire leases and restart. At an 8 MB budget require three small successes, one large controlled failure, six attempts, two expired owners, dead letters and no due intents.
+- [Chrome](../frontend/test/datasets.mjs) exercises keyboard controls, a lost acknowledgement, full coverage, counts, column detail and a delayed response during version switching. For manual verification open Quality profile on the 12-row walkthrough. Expect one null, one empty string, no duplicate rows and a maximum amount of 10.5. To check cancellation, stop the worker, submit, cancel, run again and restart the worker. Only the second request should publish.
 
 ## Failure injection
 

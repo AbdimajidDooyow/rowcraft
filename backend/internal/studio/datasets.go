@@ -202,8 +202,16 @@ func (s *Store) Preview(ctx context.Context, scope DatasetScope, id string, vers
 	if err != nil {
 		return Page{}, err
 	}
+	parsed, err := verifyCSV(ctx, data, hash, columns, opt, count)
+	if err != nil {
+		return Page{}, err
+	}
+	return parsed.Page(q)
+}
+
+func verifyCSV(ctx context.Context, data []byte, hash string, columns []Column, opt CSVOptions, count int) (*CSV, error) {
 	if checksum(data) != hash {
-		return Page{}, ErrIntegrity
+		return nil, ErrIntegrity
 	}
 	for i, col := range columns {
 		if col.Type == "text" {
@@ -212,12 +220,12 @@ func (s *Store) Preview(ctx context.Context, scope DatasetScope, id string, vers
 	}
 	parsed, err := Inspect(ctx, data, opt)
 	if err != nil || parsed.Count != count || len(columns) != len(parsed.Columns) {
-		return Page{}, ErrIntegrity
+		return nil, ErrIntegrity
 	}
 	for i, col := range columns {
 		if col != parsed.Columns[i] {
-			return Page{}, ErrIntegrity
+			return nil, ErrIntegrity
 		}
 	}
-	return parsed.Page(q)
+	return parsed, nil
 }

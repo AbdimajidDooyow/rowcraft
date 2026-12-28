@@ -19,12 +19,14 @@ func checkHealth(t *testing.T, res *http.Response, body []byte) {
 	}
 	var doc struct {
 		OpenAPI string
-		Paths   map[string]map[string]struct {
-			Responses map[string]struct {
-				Description string
-				Content     map[string]struct {
-					Schema  map[string]any
-					Example any
+		Paths   map[string]struct {
+			Get struct {
+				Responses map[string]struct {
+					Description string
+					Content     map[string]struct {
+						Schema  map[string]any
+						Example any
+					}
 				}
 			}
 		}
@@ -32,7 +34,7 @@ func checkHealth(t *testing.T, res *http.Response, body []byte) {
 	if err := json.Unmarshal(data, &doc); err != nil {
 		t.Fatal(err)
 	}
-	response := doc.Paths["/healthz"]["get"].Responses[strconv.Itoa(res.StatusCode)]
+	response := doc.Paths["/healthz"].Get.Responses[strconv.Itoa(res.StatusCode)]
 	if doc.OpenAPI != "3.1.0" || response.Description == "" {
 		t.Fatal("missing OpenAPI 3.1 health response")
 	}

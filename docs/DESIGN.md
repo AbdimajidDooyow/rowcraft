@@ -10,6 +10,12 @@ Open datasets keeps the project visible. The dataset navigator shows the latest 
 
 File selection and drop converge on the same two-step form. Inspection displays the first five records and full-file inferred types. A column can be kept as text. Changing dialect or null policy invalidates the sample. Byte progress is separate from server validation and publication. Stop transfer aborts the network request. If a response was lost, repeat confirmation without editing to reuse the key. Cancel discards the draft. Reopen the project to check the catalog after an uncertain save.
 
+### Quality profile
+
+Switch between Rows and Quality profile with named pressed buttons. The profile opens the latest job on the selected immutable version. Readers can refresh. Editors can run, retry a lost submission or cancel active work. An announced state and labeled progress bar distinguish queueing, retry, processing, cancellation and completion. Attempt history retains timestamps and safe outcomes. Switching views or versions discards stale responses.
+
+The report labels coverage, ranks findings by affected count and includes a keyboard-scrollable statistics table. Select a column button for its length, majority type and numeric distribution when available. Counts, rule definitions and rounding labels remain visible without color cues. Suggestions and transformations are future work.
+
 The remaining interaction model is proposed for future [product journeys](PRODUCT.md). Add UI libraries when a specific interaction needs them.
 
 ## Workspace

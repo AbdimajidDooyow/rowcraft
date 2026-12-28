@@ -20,7 +20,7 @@ Keep frontend and backend as the primary application roots. Use React, TypeScrip
 
 Use a single npm lockfile under frontend and a local Go module named rowcraft under backend. This avoids a root package manager and an invented hosting organization. Before publishing Go packages, decide on a canonical import path and change internal imports together. Use main as the initial branch and Rowcraft contributors as the collective copyright holder.
 
-## D004 · Proposed · Publication and recovery
+## D004 · Superseded by D010 for profiling · Publication and recovery
 
 Store control metadata in PostgreSQL, keep immutable bulk artifacts outside its tables and dispatch work through a transactional outbox to RabbitMQ. This trades extra reconciliation and staging cleanup for recoverable submission and publication. Compare with a PostgreSQL-only queue on throughput, operational burden and crash recovery before adopting the broker. See [Database](DATABASE.md).
 
@@ -60,11 +60,20 @@ Inspect a complete UTF-8 CSV in bounded memory, show inferred schema and sample 
 
 The client confirms the inspected digest and submits a unique retry key. Publication appends under a scoped project lock with a database checksum constraint. Retry the same request after a lost response. No partial uploads survive cancellation or process loss. Read only pinned, verified versions. Use offset pages on immutable content with source ordinal as the final tie breaker. Keep filters out of URLs. Deleting a project explicitly removes its datasets and versions together. No individual version overwrites or deletions. Test recovery by restoring a disposable database copy and checking bytes, roles and version access.
 
+## D010 · Adopted · 2026-12-28 · Durable profiles
+
+Resolves O04. Adopt D004's PostgreSQL outbox and RabbitMQ delivery for one versioned operation, full-v1. A PostgreSQL-only queue would have fewer moving parts and could claim directly with SKIP LOCKED. The broker adds a confirmed network round trip and another recovery boundary. It gives independent worker processes push delivery, prefetch backpressure and a bounded poison queue without each consumer polling the catalog. The dispatcher still polls at 200 ms with at most eight publishes per tick. This is a local capacity choice, with no throughput advantage claimed. PostgreSQL decides every transition and can redispatch after complete broker loss. Redis carries expiring progress percentages only.
+
+Keep D009 unchanged. A 4 MiB bytea snapshot is atomic with the catalog, backed up with its parse settings and cheap to verify at this size. Raising the limit would amplify WAL and backup traffic, whole-value transfers, parsed copies, browser reuploads and synchronous preview cost. No conversion, backfill or change to existing versions. Before larger imports, require bounded stream staging, immutable external objects, checksums, orphan reconciliation, joint restore evidence and asynchronous import validation. The proposed 2 GiB benchmark belongs to Phase 09.
+
+Use the [DuckDB](https://duckdb.org/faq) 1.5.4 MIT CLI in a disposable child per attempt. Go retains CSV parsing and exact decimal arithmetic. DuckDB aggregates typed lists of nullable strings, so a second CSV reader cannot reinterpret quoted nulls or padded IDs. The CLI costs process startup and base64 expansion but isolates cancellation and avoids linking native analytical and Arrow libraries into the Go toolchain. Pin verified Windows and glibc Linux x64 wheel archives, extract the native executable only and reject incompatible versions. No Python runtime or extensions. Cap query memory, disable temporary spill and allow only fixed SQL. Limits and process boundaries are in [Architecture](ARCHITECTURE.md).
+
+Use the official [RabbitMQ server](https://github.com/rabbitmq/rabbitmq-server/blob/main/LICENSE) 4.4.2 (MPL 2.0 core) and [Redis](https://redis.io/legal/licenses/) 7.2.17 (BSD-3-Clause). Pin image digests. The maintained Go clients amqp091-go and go-redis carry BSD-style licenses and handle protocol framing, confirms, authentication and connection management. Review component notices when redistributing. No hosted account or paid license is required.
+
 ## Open decisions
 
 | ID | Resolve by | Evidence needed |
 | --- | --- | --- |
-| O04 | 04 | Evaluate D004, execution isolation, DuckDB integration, packaging and license terms for broker, cache and dependencies. Test cancellation and resource caps. |
 | O05 | 05–06 | Decide operation versioning, ordering, timezone, rounding, schema evolution and graph compatibility using replay fixtures. |
 | O06 | 09–10 | Set deployment profiles, secret provider, supported platforms, performance targets, recovery objectives and upgrade window from benchmark and restore evidence. |
 

@@ -8,9 +8,10 @@ export class ApiError extends Error {
 }
 
 export async function request<T>(path: string, token?: string, method = 'GET',
-  data?: object, revision?: number): Promise<T> {
+  data?: object, revision?: number, key?: string): Promise<T> {
   const headers = new Headers()
   if (token) headers.set('Authorization', `Bearer ${token}`)
+  if (key) headers.set('Idempotency-Key', key)
   if (data) headers.set('Content-Type', 'application/json')
   if (revision) headers.set('If-Match', `"${revision}"`)
   const response = await fetch('/api/v1' + path, {

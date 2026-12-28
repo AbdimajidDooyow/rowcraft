@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"rowcraft/internal/httpapi"
+	"rowcraft/internal/progress"
 	"rowcraft/internal/studio"
 )
 
@@ -65,7 +66,16 @@ func listen(ctx context.Context) (net.Listener, error) {
 func serve(ctx context.Context, ln net.Listener, store *studio.Store) error {
 	mux := http.NewServeMux()
 	if store != nil {
-		httpapi.Register(mux, store)
+		var cache *progress.Cache
+		if raw := os.Getenv("ROWCRAFT_REDIS_URL"); raw != "" {
+			var err error
+			cache, err = progress.Open(raw)
+			if err != nil {
+				return errors.New("invalid progress configuration")
+			}
+			defer cache.Close()
+		}
+		httpapi.RegisterWithProgress(mux, store, cache)
 	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

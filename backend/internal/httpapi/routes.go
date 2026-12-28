@@ -14,12 +14,17 @@ import (
 	"strings"
 	"time"
 
+	"rowcraft/internal/progress"
 	"rowcraft/internal/studio"
 )
 
 type api struct{ store *studio.Store }
 
 func Register(mux *http.ServeMux, store *studio.Store) {
+	RegisterWithProgress(mux, store, nil)
+}
+
+func RegisterWithProgress(mux *http.ServeMux, store *studio.Store, cache *progress.Cache) {
 	a := api{store}
 	routes := http.NewServeMux()
 	routes.HandleFunc("POST /api/v1/sessions", a.login)
@@ -27,6 +32,7 @@ func Register(mux *http.ServeMux, store *studio.Store) {
 	routes.HandleFunc("GET /api/v1/workspaces", a.workspaces)
 	const projects = "/api/v1/workspaces/{workspace}/projects"
 	a.datasets(routes, projects+"/{id}/datasets")
+	a.profiles(routes, projects+"/{id}/datasets/{dataset}/versions/{version}/profiles", cache)
 	routes.HandleFunc("GET "+projects, a.projects)
 	routes.HandleFunc("GET "+projects+"/{id}", a.projects)
 	routes.HandleFunc("POST "+projects, a.change)
