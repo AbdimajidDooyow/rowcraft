@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-export async function verifyPipelines(page, choose) {
+export async function verifyPipelines(page, choose, waitForVersion) {
   const button = name => page.getByRole('button', { name, exact: true })
   const enter = name => button(name).and(page.locator(':enabled')).press('Enter')
   const box = name => page.getByRole('combobox', { name, exact: true })
@@ -18,8 +18,7 @@ export async function verifyPipelines(page, choose) {
   }
   async function openSource(version) {
     await enter('Open output v' + version)
-    await page.waitForFunction(expected =>
-      document.querySelector('select[aria-label="Dataset version"]')?.value === String(expected), version)
+    await waitForVersion(version)
     await page.locator('.source summary').first().press('Enter')
   }
   await enter('Pipelines')

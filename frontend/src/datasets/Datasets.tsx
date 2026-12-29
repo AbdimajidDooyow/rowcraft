@@ -60,16 +60,19 @@ export function Datasets({ project, path, token, canWrite, expired, back }: Prop
     choose(v)
     setNotice('Saved ' + v.name + ' · Version ' + v.version)
   }
+  function openVersion(pin: { dataset: string; version: number }) {
+    setNotice('')
+    setLoading(true)
+    setTarget(pin)
+    setRefresh(n => n + 1)
+  }
 
   if (pipeline && active) return <section className="catalog">
     <Suspense fallback={<p role="status">Opening pipelines…</p>}>
       <Pipelines token={token} path={path} project={project.name} versions={versions} initial={active}
         canWrite={canWrite} expired={expired} job={pipeline.job} close={pin => {
           setPipeline(undefined)
-          setNotice('')
-          setLoading(true)
-          setTarget(pin ?? active)
-          setRefresh(n => n + 1)
+          openVersion(pin ?? active)
         }} />
     </Suspense>
   </section>
@@ -104,11 +107,8 @@ export function Datasets({ project, path, token, canWrite, expired, back }: Prop
         replace={mode === 'replace' ? active : undefined} expired={expired} done={saved}
         cancel={() => setMode('browse')} /> :
         active ? <Explorer inspect={job => setPipeline({ job })} key={active.dataset + '/' + active.version} version={active}
-          versions={history} select={choose} open={version => {
-            setNotice('')
-            setTarget({ dataset: active.dataset, version })
-            setRefresh(n => n + 1)
-          }} token={token} path={path} expired={expired} canWrite={canWrite} /> :
+          versions={history} select={choose} open={version => openVersion({ dataset: active.dataset, version })}
+          token={token} path={path} expired={expired} canWrite={canWrite} /> :
           <div className="empty"><h2>No datasets yet</h2>
             <p>{canWrite ? 'Import a CSV to explore its rows and columns.' : 'An editor can add the first dataset.'}</p>
           </div>}

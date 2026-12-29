@@ -3,7 +3,9 @@ import { verifyPipelines } from './pipelines.mjs'
 
 export async function verifyDatasets(page) {
   const button = name => page.getByRole('button', { name, exact: true })
-  const enter = name => button(name).press('Enter')
+  const enter = name => button(name).and(page.locator(':enabled')).press('Enter')
+  const waitForVersion = version => page.waitForFunction(expected =>
+    document.querySelector('select[aria-label="Dataset version"]')?.value === String(expected), version)
   // Wait for the held request itself. Unrelated API traffic may never settle.
   async function deliverDelayed(pattern, release) {
     const pending = page.waitForResponse(pattern)
@@ -164,11 +166,13 @@ export async function verifyDatasets(page) {
   await enter('Run transformations')
   await enter('Retry')
   await enter('Open version 3')
+  await waitForVersion(3)
   await page.getByText('1–2 of 2 rows').waitFor()
   await page.locator('.source summary').first().press('Enter')
   const digest = await page.locator('.explorer > .source > p > code').first().textContent()
   assert.match(digest, /^[a-f0-9]{64}$/)
   await enter('Open input v1')
+  await waitForVersion(1)
   await page.getByText('0001', { exact: true }).waitFor()
   await enter('Transform')
   await enter('Load run steps')
@@ -176,10 +180,11 @@ export async function verifyDatasets(page) {
   await enter('Run transformations')
   await page.getByText('Replay verified · Matches version 3').waitFor()
   await enter('Open version 4')
+  await waitForVersion(4)
   await page.getByText('1–2 of 2 rows').waitFor()
   assert.equal(await page.locator('.explorer > .source > p > code').first().textContent(), digest)
   assert.equal(await versions.locator('option').count(), 4)
-  await verifyPipelines(page, choose)
+  await verifyPipelines(page, choose, waitForVersion)
   await enter('← Projects')
   await enter('Delete')
   await enter('Confirm deletion')
