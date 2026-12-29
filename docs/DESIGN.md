@@ -22,7 +22,15 @@ Transform opens a local draft tied to the selected version. Ranked fixes identif
 
 The sample and full run counts are labeled separately. A successful run offers its output version. Source details on that version show the producing job, parameters and a link to the pinned parent. Load run steps on the input to copy the latest request. An unedited replay compares the stored SHA-256 of schema and rows. Readers can inspect evidence and run details.
 
-The remaining interaction model is proposed for future [product journeys](PRODUCT.md). Add UI libraries when a specific interaction needs them.
+### Pipeline editor
+
+Open Pipelines in a project with data. A new draft starts with one input and one output. Name the pipeline and input, pick a version and add a transform after the selected node. The list and canvas share selection. The inspector uses the previous operation's schema. Connect by dragging a handle or choosing Table input in the target inspector. Select Disconnected to free a port. Use Undo for up to 50 edits, or Arrange to lay out nodes in path order. A narrow display maps the same positions onto a vertical path.
+
+The focusable summary reports connection and operation problems. Save validates the complete graph and appends an immutable revision. A concurrent edit leaves the draft visible for saving separately. Revision history reopens a saved definition. Changing a compatible binding leaves the revision intact. A mismatched schema disables running. Choose the matching version or adapt and save another revision. Leaving the project or refreshing the workspace discards local drafts.
+
+Run history lists attempts and highlights the node being processed. Review failed node moves focus to its inspector. Correct the step, save and run again. A run refers to saved operations even when a draft is open. Source details on a published version link back to that run and revision. Readers can inspect and navigate.
+
+The remaining interaction model is proposed for future [product journeys](PRODUCT.md).
 
 ## Workspace
 
@@ -35,7 +43,6 @@ Use a restrained neutral surface, one primary action color, readable system type
 - **Import.** Show a sample, detected encoding and dialect, editable types and a summary of rejected records. Separate confirmation from parsing. Canceling returns to the prior valid state.
 - **Explore.** Keep column names, types and sort direction visible while scrolling. Distinguish empty strings, nulls, truncation and invalid cells with text or icons. Preserve focus and scroll position when fetching another page. Label a sample with its size and source version.
 - **Quality.** Rank findings by affected count and severity. Show evidence, confidence when meaningful and expected impact. Preview a suggested step beside the original values. Allow dismissal without modifying a version.
-- **Pipeline.** Consider React Flow for the canvas. Provide a synchronized list for keyboard navigation, adding nodes, choosing ports, connecting and disconnecting. Show validation at the affected node and in a focusable summary. Preserve undo history for drafts. Distinguish saving a revision from running it.
 - **Run.** Display pinned inputs, timestamps and node state. Use indeterminate progress when totals are unknown. Distinguish cancellation requested from canceled. Keep failed attempts inspectable. Offer a safe retry or a route back to an editable copy.
 - **Compare and analyze.** Label left and right versions, key policy, filters and units. Pair ECharts visualizations with an accessible data summary and table. Bound chart points and explain aggregation. Make export scope explicit.
 

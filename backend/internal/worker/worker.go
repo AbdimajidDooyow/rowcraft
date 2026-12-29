@@ -197,7 +197,11 @@ func (w Worker) execute(ctx context.Context, l studio.Lease) (bool, error) {
 	var result *studio.Profile
 	var output *studio.Output
 	if err == nil && l.Plan != nil {
-		output, err = source.Clean(work, *l.Plan, w.Engine, w.MemoryMB, report)
+		var enter func(int) error
+		if l.Pipeline {
+			enter = func(index int) error { return w.Store.EnterNode(work, l, index) }
+		}
+		output, err = source.ExecutePlan(work, *l.Plan, w.Engine, w.MemoryMB, report, enter)
 	} else if err == nil {
 		result, err = source.Analyze(work, w.Engine, w.MemoryMB, report)
 	}

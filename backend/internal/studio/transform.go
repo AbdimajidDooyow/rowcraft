@@ -191,6 +191,10 @@ func (op operation) key(row []*string, cols []Column) string {
 }
 
 func (c *CSV) transform(ctx context.Context, p Plan, limit int, progress func(int)) (*CSV, []Counts, error) {
+	return c.evaluate(ctx, p, limit, progress, nil)
+}
+
+func (c *CSV) evaluate(ctx context.Context, p Plan, limit int, progress func(int), enter func(int) error) (*CSV, []Counts, error) {
 	ops, err := p.compile(c.Columns)
 	if err != nil {
 		return nil, nil, err
@@ -203,6 +207,11 @@ func (c *CSV) transform(ctx context.Context, p Plan, limit int, progress func(in
 	cols := c.Columns
 	counts := make([]Counts, len(ops))
 	for i, op := range ops {
+		if enter != nil {
+			if err := enter(i + 1); err != nil {
+				return nil, nil, err
+			}
+		}
 		if err := ctx.Err(); err != nil {
 			return nil, nil, err
 		}

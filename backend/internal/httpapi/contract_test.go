@@ -37,6 +37,12 @@ func contract(t *testing.T) func(method, path string, w *httptest.ResponseRecord
 		if len(parts) > 4 {
 			parts[4] = "{id}"
 		}
+		if len(parts) >= 8 && parts[5] == "pipelines" {
+			parts[6] = "{pipeline}"
+			if len(parts) >= 9 {
+				parts[8] = "{revision}"
+			}
+		}
 		if len(parts) >= 10 && parts[7] == "versions" {
 			parts[6], parts[8] = "{dataset}", "{version}"
 			if len(parts) == 11 {

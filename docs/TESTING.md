@@ -103,6 +103,16 @@ id,x
 004,
 ~~~
 
+## Pipeline verification
+
+Use the full wrapper above. [Graph and admission tests](../backend/internal/studio/graph_test.go) cover traversal independent of node order, cycles, port direction, fan-out, schema incompatibility, upgrade from populated 005, concurrent saves, missing slots, duplicate submissions, expiry, stale progress, cancellation and project cleanup. [Contract checks](../backend/internal/httpapi/datasets_test.go) cover save and retry, invalid payloads, stale revisions, nested identifiers, reader and revoked access. Verify the job and outbox stay empty on rejected bindings.
+
+The [Chrome walkthrough](../frontend/test/pipelines.mjs) follows the cleaning test. To repeat manually in a new project, import two versions with identical text columns.
+
+1. Use Tab and Enter to open Pipelines and name the pipeline and input. Add a trim step. In Table input choose Disconnected and verify saving is disabled. Reconnect the source. Add Remove duplicates. Try feeding that step back into trim and check the cycle warning.
+2. Save, reopen and run on both versions. Inspect each output's input and producing revision. Add a step and save again. Choose revision 1 and its original binding, then run and compare output SHA-256. A different schema disables Run. Check narrow and desktop views, port dragging, focus and a competing save.
+3. For recovery, replace the CSV with one column named word containing 6000 copies of U+0250. Start a new pipeline with Derive column, uppercase and a new column named result. Expect a resource failure at the transform because the UTF-8 value grows from 12000 to 18000 bytes. Review failed node, choose Character count, save and run. The output contains 6000. Reopen revision 1 to see the retained failure.
+
 ## Failure injection
 
 | Interrupt or compete at | Durable assertions after recovery |

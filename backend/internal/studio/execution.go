@@ -32,9 +32,10 @@ func (s *Store) Confirm(ctx context.Context, d Dispatch) error {
 }
 
 type Lease struct {
-	Plan   *Plan
-	ID     string
-	Number int
+	Pipeline bool
+	Plan     *Plan
+	ID       string
+	Number   int
 }
 
 func authorized(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
@@ -61,7 +62,7 @@ func (s *Store) Claim(ctx context.Context, id string) (Lease, error) {
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `UPDATE profile_jobs SET state='running',attempt=attempt+1,lease_until=`+leaseExpiry+`
     WHERE id=$1 AND state='queued' AND available_at<=clock_timestamp() AND profiler IN ('full-v1','clean-v1')
-    RETURNING id::text,attempt,plan`, id).Scan(&l.ID, &l.Number, &l.Plan)
+    RETURNING id::text,attempt,plan,pipeline_id IS NOT NULL`, id).Scan(&l.ID, &l.Number, &l.Plan, &l.Pipeline)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -85,6 +86,20 @@ func (s *Store) Claim(ctx context.Context, id string) (Lease, error) {
 		return err
 	})
 	return l, err
+}
+
+// EnterNode records the current node before evaluation, scoped to this attempt.
+func (s *Store) EnterNode(ctx context.Context, l Lease, index int) error {
+	tag, err := s.db.Exec(ctx, `UPDATE profile_attempts a SET node_index=$3 FROM profile_jobs j
+ WHERE j.id=$1 AND j.attempt=$2 AND j.state='running' AND j.lease_until>clock_timestamp()
+ AND a.job_id=j.id AND a.attempt=j.attempt AND a.ended_at IS NULL AND a.node_index=$3-1`, l.ID, l.Number, index)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return errExpired
+	}
+	return nil
 }
 
 func (s *Store) Renew(ctx context.Context, l Lease) (bool, error) {

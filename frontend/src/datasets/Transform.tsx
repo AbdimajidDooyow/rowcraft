@@ -12,8 +12,10 @@ type Review = {
   suggestions: { step: Step; affected: number; row: number; first?: number; before: string; after: string | null }[]
 }
 type Plan = { engine: 'clean-v1'; steps: Step[] }
-type Job = {
-  id: string; state: string; progress: number; plan: Plan; attempts: { number: number; outcome: string }[]
+export type Job = {
+  pipeline?: { pipeline: string; revision: number }
+  dataset: string; version: number; createdAt: string; finishedAt: string | null
+  id: string; state: string; progress: number; plan: Plan; attempts: { number: number; outcome: string; nodeIndex: number; startedAt: string; endedAt: string | null }[]
   output?: { version: number; checksum: string; counts: Counts[]; duplicates: number }
 }
 type Props = {
@@ -26,9 +28,10 @@ function Totals({ counts }: { counts: Counts[] }) {
     {c.invalid > 0 && ' · ' + c.invalid + ' invalid'}</p>)
 }
 
-function RunDetails({ job }: { job: Job }) {
+export function RunDetails({ job }: { job: Job }) {
   return <details className="source">
     <summary>Run details · {job.plan.engine}</summary>
+    {job.pipeline && <p>Pipeline <code>{job.pipeline.pipeline}</code> · Revision {job.pipeline.revision}</p>}
     <p>Run <code>{job.id}</code></p>
     {job.attempts.map(a => <p key={a.number}>Attempt {a.number} · {outcomes[a.outcome] ?? a.outcome}</p>)}
     {job.plan.steps.map((step, i) => <p key={i}>Step {i + 1} <code>{JSON.stringify(step)}</code></p>)}
@@ -39,10 +42,10 @@ function RunDetails({ job }: { job: Job }) {
   </details>
 }
 
-export function Lineage({ url, token, expired }: { url: string; token: string; expired: Props['expired'] }) {
+export function Lineage({ url, token, expired, inspect }: { inspect: (job: Job) => void; url: string; token: string; expired: Props['expired'] }) {
   const { job, error, retry } = useJob<Job>(url, token, expired)
   if (error) return <p role="alert">{error} <button onClick={retry}>Retry</button></p>
-  return job ? <><RunDetails job={job} /><Totals counts={job.output!.counts} /></> : <p>Loading run…</p>
+  return job ? <>{job.pipeline && <button className="link" onClick={() => inspect(job)}>Open pipeline revision {job.pipeline.revision}</button>}<RunDetails job={job} /><Totals counts={job.output!.counts} /></> : <p>Loading run…</p>
 }
 
 export function Transform({ base, token, version, columns, canWrite, expired, open }: Props) {

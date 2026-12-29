@@ -79,7 +79,7 @@ export function Projects({ workspace, token, expired }: Props) {
     </div>
     {draft && <form className="editor" onSubmit={save}>
       {draft.project && <p>{draft.deleting ? 'Permanently delete' : 'Renaming'} <strong>{draft.project.name}</strong> · Revision {draft.project.revision}</p>}
-      {draft.deleting && <p role="alert">This removes every dataset, source version, profile and job in the project. This cannot be undone.</p>}
+      {draft.deleting && <p role="alert">This removes every dataset, version, pipeline revision, profile and job in the project. This cannot be undone.</p>}
       {!draft.deleting && <>
         <label htmlFor="name">Project name</label>
         <input id="name" maxLength={100} required autoFocus disabled={busy}

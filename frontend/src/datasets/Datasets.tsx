@@ -1,9 +1,13 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { ApiError, message, request, type Project } from '../api'
 import { Explorer } from './Explorer'
 import { ImportCSV } from './ImportCSV'
 import type { Version } from './csv'
 import './datasets.css'
+
+import type { Job } from './Transform'
+
+const Pipelines = lazy(() => import('../pipelines/Pipelines'))
 
 type Props = {
   project: Project; path: string; token: string; canWrite: boolean
@@ -11,6 +15,7 @@ type Props = {
 }
 
 export function Datasets({ project, path, token, canWrite, expired, back }: Props) {
+  const [pipeline, setPipeline] = useState<{ job?: Job }>()
   const [versions, setVersions] = useState<Version[]>([])
   const [active, setActive] = useState<Version>()
   const [mode, setMode] = useState<'new' | 'replace' | 'browse'>('browse')
@@ -56,13 +61,28 @@ export function Datasets({ project, path, token, canWrite, expired, back }: Prop
     setNotice('Saved ' + v.name + ' · Version ' + v.version)
   }
 
+  if (pipeline && active) return <section className="catalog">
+    <Suspense fallback={<p role="status">Opening pipelines…</p>}>
+      <Pipelines token={token} path={path} project={project.name} versions={versions} initial={active}
+        canWrite={canWrite} expired={expired} job={pipeline.job} close={pin => {
+          setPipeline(undefined)
+          setNotice('')
+          setTarget(pin ?? active)
+          setRefresh(n => n + 1)
+        }} />
+    </Suspense>
+  </section>
+
   return <section className="catalog">
     <button className="link back" onClick={back}>← Projects</button>
     <div className="heading">
       <h1>{project.name}</h1>
-      {canWrite && mode === 'browse' && !loading && !error && <div className="actions">
-        {active && <button className="secondary" onClick={() => { setMode('replace'); setNotice('') }}>Replace CSV</button>}
-        <button onClick={() => { setMode('new'); setNotice('') }}>Import CSV</button>
+      {mode === 'browse' && !loading && !error && <div className="actions">
+        {active && <button className="secondary" onClick={() => setPipeline({})}>Pipelines</button>}
+        {canWrite && <>
+          {active && <button className="secondary" onClick={() => { setMode('replace'); setNotice('') }}>Replace CSV</button>}
+          <button onClick={() => { setMode('new'); setNotice('') }}>Import CSV</button>
+        </>}
       </div>}
     </div>
     {notice && <p className="success" role="status">{notice}</p>}
@@ -82,7 +102,7 @@ export function Datasets({ project, path, token, canWrite, expired, back }: Prop
       {mode !== 'browse' ? <ImportCSV token={token} path={path} key={mode}
         replace={mode === 'replace' ? active : undefined} expired={expired} done={saved}
         cancel={() => setMode('browse')} /> :
-        active ? <Explorer key={active.dataset + '/' + active.version} version={active}
+        active ? <Explorer inspect={job => setPipeline({ job })} key={active.dataset + '/' + active.version} version={active}
           versions={history} select={choose} open={version => {
             setNotice('')
             setTarget({ dataset: active.dataset, version })

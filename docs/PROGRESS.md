@@ -1,5 +1,15 @@
 # Project progress
 
+## 2026-12-29 · Phase 06 complete · Reusable visual pipelines
+
+[D012](DECISIONS.md) completes O05. Delivered F07 and the pipeline portions of F08, F09, Q05 and Q07. The editor supports pointer and keyboard connections, operation configuration, undo, revision history and named bindings. The server checks graph and schema compatibility before dispatch. Runs use the existing cleaning engine and durable workers. Each attempt records its node, and successful runs append one immutable version linked to the pinned input, revision and parameters.
+
+**Verification.** On Windows x64 with Go 1.27.5, LLVM-MinGW, Node 22.14.0, Chrome and Docker Desktop, `CI=true node scripts/dev.mjs check` passed. This covered the locked install, TypeScript and production builds, formatting, Go modules, vet, PostgreSQL and broker integration, worker restart, Chrome and the race detector. The [pipeline checks](TESTING.md#pipeline-verification) exercised invalid ports, cycles, missing bindings, workspace isolation, concurrent saves, cancellation and stale attempts. Chrome exercised pointer wiring and layout, keyboard-only creation and recovery, input rebinding, lineage, lost submission responses and historical replay with a matching checksum. Inspected the editor at 360 and 1200 pixels. `npm audit`, `govulncheck ./...` and `actionlint` passed. Hosted results are tracked by the [Verify workflow](https://github.com/AbdimajidDooyow/rowcraft/actions/workflows/ci.yml).
+
+Rehearsed migration 006 on a network-disabled restore before upgrading the local catalog. A restricted-role run in a temporary project published the expected typed rows and recorded the final node, input and revision. Removed only the temporary project. The original project, 11 dataset versions and their ordered identities and checksums matched before and after with zero checksum mismatches.
+
+**Limits.** A graph has one named input, 1–16 transforms and one output. Rebinding requires the same ordered column names and types. The input and encoded output retain their 4 MiB ceilings. Retries restart at input and retain prior attempts. Intermediate results are held in memory. Phase 07 is unstarted.
+
 ## 2026-12-28 · Phase 05 complete · Transformations and recommendations
 
 [D011](DECISIONS.md) resolves the operation portion of O05. Delivered F05, F06 and the single-input portions of F09 and Q07. The [cleaning contract](API.md#cleaning) covers eight ordered operations, four local recommendation rules, evidence, sampled draft review and durable execution. A successful job appends one checksummed typed version linked to its exact parent, run and parameters. Editors can cancel, reload and replay. Existing profiles, imports and historical versions remain accessible.

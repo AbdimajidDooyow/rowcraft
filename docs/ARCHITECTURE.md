@@ -26,7 +26,11 @@ The [draft editor](../frontend/src/datasets/Transform.tsx) shares polling with p
 
 Full runs share D010's admission, envelope, dispatcher, consumers and Redis namespace. The UUID identifies the authoritative job kind and plan. The worker executes in order, checks cancellation between steps and in blocks of 256 records, stages one bounded typed snapshot and runs the existing DuckDB verification for nonempty results. [Publication](DATABASE.md#cleaning-plans-and-derived-versions) appends under a project lock. No graph scheduler is involved.
 
-The remaining graph and bulk artifact designs are proposals.
+### Reusable pipelines
+
+The [editor](../frontend/src/pipelines/Editor.tsx) keeps typed edits separate from React Flow viewport state. The [pipeline API](../backend/internal/httpapi/pipelines.go) submits an immutable [revision](../backend/internal/studio/pipelines.go) and named version binding. The [graph compiler](../backend/internal/studio/graph.go) derives a clean-v1 plan by following edges and validating successive schemas. One bounded worker attempt verifies the source, records entry to each operation and stages the final result. This preserves the same authorization, interruption and publication boundaries as cleaning. The worker needs neither graph editing privileges nor a separate queue.
+
+Branching, multi-input processing and bulk artifact designs remain proposals.
 
 ## Responsibilities
 

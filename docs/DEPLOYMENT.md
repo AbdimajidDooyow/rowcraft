@@ -53,6 +53,12 @@ Run setup to migrate and grant the worker INSERT on dataset_versions and SELECT 
 
 Back up source and derived versions together. After restoring, recompute every stored checksum, verify producer IDs against parent versions and successful jobs, then preview both kinds and replay a known input. A mismatch, repeated attempt expiry or a growing backlog is reason to pause submissions and investigate.
 
+### Phase 06 upgrade
+
+Drain jobs and stop both host processes. Use [backup and recovery](#backup-and-recovery) and rehearse [006](../backend/internal/studio/migrations/006_pipelines.sql) on an isolated restore. Compare project and version counts, ordered identities and checksums, and recompute SHA-256 over every source. The migration adds an empty revision table, nullable job references, a partial history index and a constant default attempt column. It takes table locks while validating constraints and building indexes. Allow the same maintenance window and rollback procedure as 005.
+
+Run setup, then restart matching API, worker and studio builds. The API gains revision reads and inserts. The worker can update only the additional attempt position field for tracking. The envelope and cleaning plans remain compatible. Earlier workers cannot track pipeline nodes. Keep older binaries offline, retain the schema and repair forward. Pause on hash mismatches, stalled claims, repeated expiry or missing lineage. Verify an authorized replay and compare output hashes.
+
 ## Current verification workflow
 
 The [GitHub Actions workflow](../.github/workflows/ci.yml) defines one Ubuntu job for pushes and pull requests. It uses commit-pinned actions, read-only contents access, no persisted checkout credential and a ten-minute timeout. It installs the toolchains and runs the [shared script](../scripts/check.sh) with race detection required. There is no publishing or deployment step. See [README](../README.md) for local commands.

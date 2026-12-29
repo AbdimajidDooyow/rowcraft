@@ -33,6 +33,10 @@ Treat plan literals, column names, recommendation examples, checksums and previe
 
 The trusted worker now has insert access to the immutable version table and may advance project revisions. Compromise of its database login could fabricate new records. Restrict it to the local operator environment. Version and job scope constraints, immutable existing bytes, live authorization and the lease check protect normal publication. See the [negative tests](TESTING.md#cleaning-walkthrough).
 
+### Pipeline boundary
+
+Treat graph names, example schemas, operation literals and bindings as private project data. Authorize list, revision fetch, save, nested example and execution input in the same workspace and project. Readers cannot save, start or cancel. Validate graph bodies within 64 KiB and reject invalid kinds, missing nodes, duplicate IDs, cycles, extra edges, incompatible table ports, unsupported operations and schema drift before admission. Neither client geometry nor a client-supplied plan determines the execution order. The server recompiles the saved graph under the project lock. The only new broker work uses the existing job identifier and trust boundary. The API cannot overwrite revisions. A worker updates only the current attempt position while executing a pipeline.
+
 ### Worker trust boundary
 
 The API and worker have separate PostgreSQL logins. Both are trusted services. PostgreSQL locking reads require column update permission on membership role. Protect those credentials accordingly. The worker receives no sign-in key or session grants. The local bootstrap RabbitMQ user controls this dedicated broker. Bind broker and Redis only to loopback. Exclude local credentials, generated archives, database backups, AMQP bodies and Redis URLs from diagnostics. Use a separate broker identity and restricted vhost before shared hosting.

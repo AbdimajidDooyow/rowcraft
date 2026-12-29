@@ -31,6 +31,7 @@ func RegisterWithProgress(mux *http.ServeMux, store *studio.Store, cache *progre
 	routes.HandleFunc("DELETE /api/v1/sessions/current", a.logout)
 	routes.HandleFunc("GET /api/v1/workspaces", a.workspaces)
 	const projects = "/api/v1/workspaces/{workspace}/projects"
+	a.pipelines(routes, projects+"/{id}/pipelines")
 	a.datasets(routes, projects+"/{id}/datasets")
 	const version = projects + "/{id}/datasets/{dataset}/versions/{version}"
 	a.jobs(routes, version+"/profiles", cache, "full-v1")
@@ -167,17 +168,25 @@ func project(w http.ResponseWriter, status int, p studio.Project) {
 	send(w, status, p)
 }
 
+func matchRevision(w http.ResponseWriter, r *http.Request) (int, bool) {
+	tag := r.Header.Get("If-Match")
+	if tag == "" {
+		problem(w, 428, "revision_required")
+		return 0, false
+	}
+	n, err := strconv.Atoi(strings.Trim(tag, `"`))
+	if err != nil || n < 1 || tag != fmt.Sprintf(`"%d"`, n) {
+		problem(w, 400, "invalid_revision")
+		return 0, false
+	}
+	return n, true
+}
+
 func (a api) change(w http.ResponseWriter, r *http.Request) {
 	c := studio.Change{ID: r.PathValue("id"), Delete: r.Method == "DELETE"}
 	if c.ID != "" {
-		tag := r.Header.Get("If-Match")
-		if tag == "" {
-			problem(w, 428, "revision_required")
-			return
-		}
-		n, err := strconv.Atoi(strings.Trim(tag, `"`))
-		if err != nil || n < 1 || tag != fmt.Sprintf(`"%d"`, n) {
-			problem(w, 400, "invalid_revision")
+		n, ok := matchRevision(w, r)
+		if !ok {
 			return
 		}
 		c.Revision = n

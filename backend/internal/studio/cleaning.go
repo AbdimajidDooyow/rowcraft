@@ -23,9 +23,18 @@ type Output struct {
 }
 
 func (c *CSV) Clean(ctx context.Context, plan Plan, engine string, mb int, report func(int)) (*Output, error) {
-	result, counts, err := c.transform(ctx, plan, c.Count, report)
+	return c.ExecutePlan(ctx, plan, engine, mb, report, nil)
+}
+
+func (c *CSV) ExecutePlan(ctx context.Context, plan Plan, engine string, mb int, report func(int), enter func(int) error) (*Output, error) {
+	result, counts, err := c.evaluate(ctx, plan, c.Count, report, enter)
 	if err != nil {
 		return nil, err
+	}
+	if enter != nil {
+		if err := enter(len(plan.Steps) + 1); err != nil {
+			return nil, err
+		}
 	}
 	data, err := json.Marshal(snapshot{result.Columns, result.rows})
 	if err != nil || len(data) > MaxCSVBytes {

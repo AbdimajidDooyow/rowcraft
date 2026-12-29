@@ -72,6 +72,26 @@ Under the dataset base, append /{dataset}/versions/{version} and the paths below
 
 Literals are at most 1,024 bytes, with no NUL. See [D011](DECISIONS.md) for versioning and order. Intermediate steps retain CSV shape and field limits with zero rows allowed and at most 4 MiB of decoded cell data. The final JSON snapshot including schema must also fit 4 MiB. A resource failure publishes nothing.
 
+## Pipelines
+
+Use `/api/v1/workspaces/{workspace}/projects/{id}/pipelines` as the base. GET lists revision summaries newest first. POST creates a pipeline. POST to `/{pipeline}/revisions` appends a revision with the quoted latest number in If-Match. Missing, malformed and stale headers yield 428, 400 and 412. On conflict keep the draft and review current history or save separately. Send the following shape as JSON up to 64 KiB. Replace the sample UUID with a scoped dataset that has a text column named id.
+
+~~~json
+{"name":"Normalize","example":{"dataset":"aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa","version":1},
+ "graph":{"engine":"clean-v1","slot":"Orders","nodes":[
+   {"id":"a","kind":"input","x":0,"y":0},
+   {"id":"b","kind":"transform","step":{"op":"trim","column":"id"},"x":250,"y":0},
+   {"id":"c","kind":"output","x":500,"y":0}],
+   "edges":[{"source":"a","target":"b","from":"out","to":"in"},
+            {"source":"b","target":"c","from":"out","to":"in"}]}}
+~~~
+
+Pipeline and slot names are 1–100 characters without control characters or outer whitespace. Node IDs are unique ASCII letters, digits, underscores or hyphens up to 64 characters. Coordinates default to zero and stay within ±10000. Require one connected acyclic path through all nodes, table out to table in, and 1–16 [cleaning](#cleaning) steps. Invalid graphs, ports, engines, steps and bindings return 422 before dispatch. X-Step identifies the one-based operation where available.
+
+Save returns 201 and Location. GET `/{pipeline}/revisions/{revision}` retrieves the graph, example, ordered schema and run summaries. POST to its `/runs` with up to 4096 bytes of JSON such as `{"slot":"Orders","dataset":"aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa","version":2}`. Supply the exact name and a pinned version matching every ordered name and type. Expect 202 and the ordinary transform job Location for GET and DELETE. Each pipeline job includes its pipeline UUID and revision under pipeline. Attempt nodeIndex counts from zero at input through the operations to output. Earlier nodes completed, later nodes wait or are skipped on failure. A queued retry starts afresh. Only a succeeded job publishes.
+
+All writes require editor access (403 for readers). Inaccessible objects return 404. All POSTs require an Idempotency-Key UUID. Repeat the identical request and key after a lost response to recover the same identity. Changed valid payloads conflict with 409. Revision keys are separate from shared job keys. Retain both until project deletion. Follow the output producer through its parent transform job to the revision, named input, exact dataset version and parameters. See [OpenAPI](../backend/openapi.json).
+
 ## Quality profiles
 
 Append `/{dataset}/versions/{version}/profiles` to the dataset base above. Use a positive version and lowercase UUIDs. All routes reauthorize the exact workspace, project and version. Readers can inspect. Owners and editors can submit and cancel. See [OpenAPI](../backend/openapi.json).

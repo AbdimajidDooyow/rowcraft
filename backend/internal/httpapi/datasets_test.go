@@ -205,6 +205,57 @@ func TestDatasetAPI(t *testing.T) {
 	profile("GET", a, profiles+"/"+job.ID, "", 404)
 	profile("DELETE", b, pollRun, "", 403)
 	profile("DELETE", a, pollRun, "", 200)
+	base := strings.TrimSuffix(path, "/datasets") + "/pipelines"
+	call := func(token, endpoint, body, tag string, status int) *httptest.ResponseRecorder {
+		t.Helper()
+		method := "POST"
+		if body == "" {
+			method = "GET"
+		}
+		req := httptest.NewRequest(method, "/api/v1"+endpoint, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Idempotency-Key", "cccccccc-aaaa-4aaa-aaaa-aaaaaaaaaaa"+tag)
+		if tag != "0" {
+			req.Header.Set("If-Match", `"1"`)
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, req)
+		check(method, endpoint, w, status)
+		return w
+	}
+	def := fmt.Sprintf(`{"name":"Orders","example":{"dataset":"%s","version":1},"graph":{"slot":"month","engine":"clean-v1",
+	 "nodes":[{"id":"i","kind":"input"},{"id":"o","kind":"output"},{"id":"t","kind":"transform","step":{"op":"trim","column":"comment"}}],
+	 "edges":[{"source":"i","target":"t","from":"out","to":"in"},{"source":"t","target":"o","from":"out","to":"in"}]}}`, v.Dataset)
+	call(b, base, def, "0", 403)
+	call(a, base, "{", "0", 400)
+	call(a, base, strings.Replace(def, "comment", "canary", 1), "0", 422)
+	saved := call(a, base, def, "0", 201)
+	item := strings.TrimPrefix(saved.Header().Get("Location"), "/api/v1")
+	if item == "" || call(a, base, def, "0", 201).Header().Get("Location") != saved.Header().Get("Location") {
+		t.Fatal("revision replay")
+	}
+	call(b, base, "", "0", 200)
+	call(b, item, "", "0", 200)
+	call(b, strings.Replace(item, base, strings.TrimSuffix(other, "/datasets")+"/pipelines", 1), "", "0", 404)
+	revisions := strings.TrimSuffix(item, "/1")
+	call(a, revisions, def, "0", 428)
+	call(a, revisions, def, "1", 201)
+	call(a, revisions, def, "2", 412)
+	binding := fmt.Sprintf(`{"slot":"month","dataset":"%s","version":1}`, v.Dataset)
+	call(b, item+"/runs", binding, "3", 403)
+	call(a, item+"/runs", "{}", "3", 422)
+	call(a, item+"/runs", strings.Replace(binding, "month", "other", 1), "3", 422)
+	call(a, item+"/runs", strings.Replace(binding, v.Dataset, key, 1), "3", 404)
+	runPath := strings.TrimPrefix(call(a, item+"/runs", binding, "3", 202).Header().Get("Location"), "/api/v1")
+	call(a, item+"/runs", binding, "3", 202)
+	call(a, revisions+"/2/runs", binding, "3", 409)
+	call(a, item, "", "0", 200)
+	pinned := profile("GET", b, runPath, "", 200)
+	if pinned.Pipeline == nil || pinned.Pipeline.Revision != 1 {
+		t.Fatal("missing revision")
+	}
+	profile("DELETE", a, runPath, "", 200)
 	list(a, 200, 2)
 	check("POST", path, upload(b, path, next, key2, replacement, false), 403)
 	if err := store.SetRole(ctx, "alice", "bob", "none"); err != nil {
@@ -212,6 +263,9 @@ func TestDatasetAPI(t *testing.T) {
 	}
 	view(b, path, 1, 404)
 	profile("GET", b, poll, "", 404)
+	call(b, item, "", "0", 404)
+	call(b, base, "", "0", 404)
+	profile("GET", b, runPath, "", 404)
 	profile("GET", b, pollRun, "", 404)
 	check("POST", review, request(mux, "POST", review, b, plan, ""), 404)
 	profile("GET", b, strings.Replace(poll, path, other, 1), "", 404)

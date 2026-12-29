@@ -78,11 +78,20 @@ Use Go's pinned standard library to preserve exact numbers, source spelling and 
 
 Extend D009 with typed-v1 for derived versions. Store canonical Go JSON of ordered columns and nullable rows in the same bounded bytea. CSV serialization would confound literal markers with nulls and lose types on empty outputs. Encoding overhead counts toward the ceiling. This trades capacity for atomic backup, integrity and replay. Reuse D010's queue, quotas and recovery protocol. DuckDB verifies nonempty output counts and supplies exact full-row repeat metrics. No graph, reusable revision, code expression or schema rebinding in this slice.
 
+## D012 · Adopted · 2026-12-28 · Reusable single-input pipelines
+
+Completes O05. Use one named table input, one to sixteen unary operations and one table output. The server checks stable IDs and port direction and requires a single complete path. Connection order alone determines execution. Compile each step against its predecessor using [D011](#d011--adopted--2026-12-28--ordered-single-input-cleaning). A revision references an immutable example version for its ordered column names and types. Each run supplies an exact slot name and a concrete version in the same project. Require identical ordered schema, even for unused columns. This catches reordered projections and inference drift early at the cost of a fresh revision for intentional changes. Never resolve “latest” at execution time.
+
+Retain every definition, including layout, until project deletion. Compare the current head under the project lock before appending. Historical revisions stay runnable and editable as the basis for another append. Keep the engine identifier and compiled plan with the run. Future incompatible port or scalar semantics require a new identifier and support for replay of the old one.
+
+Use one D010 job per path. Each attempt records its node index before the operation and starts again at input on retry. The bounded pipeline has no parallel branches or reusable intermediate publications. Separate messages per node would add leases and failure boundaries without independent work. Only the final output is durable. See [pipeline verification](TESTING.md#pipeline-verification).
+
+Use [React Flow](https://github.com/xyflow/xyflow) 13.1.0 for pan, zoom, drag and handles. The installed @xyflow/react package carries the MIT license, requires Node 20+ and accepts React and React DOM 18+, including the pinned 19.3.1 pair. Keep its attribution and license notices. No Pro component or hosted service. A custom SVG editor would require independent pointer, viewport and hit testing implementations. Use native controls for the synchronized list and inspector to retain the studio's focus styles and keyboard paths.
+
 ## Open decisions
 
 | ID | Resolve by | Evidence needed |
 | --- | --- | --- |
-| O05 | 06 | Decide graph compatibility, named bindings and revision evolution beyond D011. |
 | O06 | 09–10 | Set deployment profiles, secret provider, supported platforms, performance targets, recovery objectives and upgrade window from benchmark and restore evidence. |
 
 For a material change, append a numbered entry with date, status, motivation, alternatives, choice, consequences and evidence. Name a superseded entry explicitly. Link affected specifications and distinguish owner approval from an engineering proposal. Keep transient work notes in the progress record.

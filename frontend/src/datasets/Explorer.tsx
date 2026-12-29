@@ -3,14 +3,14 @@ import { ApiError, message, request } from '../api'
 import { size, type Page, type Version } from './csv'
 import { Profile } from './Profile'
 import { Cells } from './Cells'
-import { Lineage, Transform } from './Transform'
+import { Lineage, Transform, type Job } from './Transform'
 
 type Props = {
-  path: string; token: string; versions: Version[]; version: Version; canWrite: boolean
+  inspect: (job: Job) => void; path: string; token: string; versions: Version[]; version: Version; canWrite: boolean
   open: (version: number) => void; select: (version: Version) => void; expired: (e: unknown) => void
 }
 
-export function Explorer({ path, token, version, versions, select, open, expired, canWrite }: Props) {
+export function Explorer({ inspect, path, token, version, versions, select, open, expired, canWrite }: Props) {
   const [view, setView] = useState('rows')
   const [started, setStarted] = useState(false)
   const quality = view === 'quality'
@@ -57,7 +57,7 @@ export function Explorer({ path, token, version, versions, select, open, expired
       <p>{version.filename} · {new Date(version.createdAt).toLocaleString()}</p>
       {version.parent ? <>
         <button className="link" onClick={() => open(version.parent!)}>Open input v{version.parent}</button>
-        <Lineage url={path + '/' + version.dataset + '/versions/' + version.parent + '/transforms/' + version.producer}
+        <Lineage inspect={inspect} url={path + '/' + version.dataset + '/versions/' + version.parent + '/transforms/' + version.producer}
           token={token} expired={expired} />
       </> : <p>UTF-8 · {version.dialect} · {version.literalNull ? 'No null marker' : 'Null marker: \\N'}</p>}
       <p>SHA-256 <code>{version.checksum}</code></p>

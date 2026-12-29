@@ -185,6 +185,9 @@ func TestBrowser(t *testing.T) {
 	cmd := exec.CommandContext(t.Context(), "node", "test/projects.mjs")
 	cmd.Dir = "../../../frontend"
 	cmd.Env = []string{"TEST_KEY=" + key, "TEST_API=" + server.URL}
+	if os.Getenv("ROWCRAFT_SCREENSHOTS") == "yes" {
+		cmd.Env = append(cmd.Env, "ROWCRAFT_SCREENSHOTS=yes")
+	}
 	for _, name := range []string{"PATH", "HOME", "TEMP", "TMP", "SystemRoot", "LOCALAPPDATA", "USERPROFILE", "PROGRAMFILES", "PROGRAMFILES(X86)"} {
 		if value, ok := os.LookupEnv(name); ok {
 			cmd.Env = append(cmd.Env, name+"="+value)

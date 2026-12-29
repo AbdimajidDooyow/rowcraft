@@ -1,6 +1,6 @@
 import type { Column } from './csv'
 
-const operations = {
+export const operations = {
   trim: 'Trim whitespace', missing: 'Handle missing values', cast: 'Cast type',
   filter: 'Filter rows', deduplicate: 'Remove duplicates', derive: 'Derive column',
   rename: 'Rename column', select: 'Select columns',

@@ -8,7 +8,7 @@ export const outcomes: Record<string, string> = {
   timeout: 'Analysis timed out', access_revoked: 'Editor access was removed',
 }
 
-export function useJob<T extends { id: string; state: string }>(url: string, token: string, expired: (e: unknown) => void) {
+export function useJob<T extends { id: string; state: string }>(url: string, token: string, expired: (e: unknown) => void, initialId = '') {
   const [job, setJob] = useState<T>()
   const [action, setAction] = useState<Action>('GET')
   const [busy, setBusy] = useState(true)
@@ -51,12 +51,12 @@ export function useJob<T extends { id: string; state: string }>(url: string, tok
   }
 
   useEffect(() => {
-    load('GET')
+    load('GET', initialId)
     return () => { generation.current++; window.clearTimeout(timer.current) }
-  }, [url, token])
+  }, [url, token, initialId])
 
   function retry() {
-    load(action, action === 'POST' ? '' : job?.id, action === 'POST' ? payload.current : undefined)
+    load(action, action === 'POST' ? '' : job?.id ?? initialId, action === 'POST' ? payload.current : undefined)
   }
   return { job, busy, error, action, active, load, retry }
 }

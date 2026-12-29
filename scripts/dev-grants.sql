@@ -37,4 +37,6 @@ GRANT INSERT ON profile_attempts TO rowcraft_worker;
 GRANT UPDATE ON profile_outbox TO rowcraft_worker;
 GRANT INSERT ON dataset_versions TO rowcraft_worker;
 GRANT SELECT, UPDATE (revision) ON projects TO rowcraft_worker;
+GRANT SELECT, INSERT ON pipeline_revisions TO rowcraft_api;
+GRANT UPDATE (node_index) ON profile_attempts TO rowcraft_worker;
 COMMIT;

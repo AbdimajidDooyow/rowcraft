@@ -1,0 +1,57 @@
+.pipelines { --muted: #4f5f7a; --soft: #f5f8ff; --outline: #a8bced; }
+.pipelines .heading { margin: .15rem 0 1rem; }
+.pipelines :is(.actions, label, .dataset-title > *) { min-width: 0; max-width: 100%; }
+.pipeline-bar, .workbench, .history {
+  border: 1px solid var(--line); background: white; border-radius: 14px; margin-bottom: 1rem;
+  box-shadow: 0 3px 10px #20325806;
+}
+.pipeline-bar { display: flex; flex-wrap: wrap; gap: .9rem; padding: 1rem; align-items: end; }
+.pipeline-bar label { flex: 1 1 180px; }
+.pipeline-bar > span { font-size: .85rem; color: var(--muted); align-self: center; }
+.pipelines label { display: grid; gap: .35rem; }
+.pipelines :is(input, select) { height: 42px; font-weight: 450; }
+.pipelines button { padding: .53rem .82rem; }
+.pipelines .notice { margin: 0 0 1rem; }
+.workbench { display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 28%, 370px); }
+.board { display: flex; flex-direction: column; min-width: 0; }
+.tools, .sequence { padding: .85rem 1rem; }
+.canvas { flex: 1; min-height: 335px; background: #f7f9fd; border-block: 1px solid var(--line); }
+.canvas .react-flow { --xy-edge-stroke: #5473c0; --xy-edge-stroke-width: 2; min-height: 335px; }
+.canvas .react-flow__controls button { padding: .35rem; color: #233459; background: white; width: 32px; height: 32px; }
+.canvas .react-flow__handle { width: 14px; height: 14px; background: var(--blue); border: 2px solid white; }
+.block {
+  display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: .65rem;
+  border-radius: 12px; border: 1.5px solid #acbddb; background: white; width: 196px; padding: 1rem;
+  box-shadow: 0 4px 12px #20325813; font-size: .91rem;
+}
+.block.chosen { border-color: var(--blue); box-shadow: 0 0 0 4px #3157cb22; }
+.block small { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; margin-top: .2rem; }
+.symbol { background: #eaf0ff; color: #264bad; border-radius: 8px; padding: .32rem; min-width: 32px; text-align: center; font-weight: 700; }
+.input .symbol { background: #e2f7f1; color: #126555; }
+.output .symbol { background: #f1ecff; color: #6542ac; }
+.node-state { grid-column: span 2; font-size: .8rem; color: var(--muted); text-transform: capitalize; }
+.sequence, .stages { display: flex; gap: .55rem; flex-wrap: wrap; }
+.sequence button { font-size: .83rem; }
+.sequence [aria-pressed=true] { border-color: var(--outline); color: #2148bd; background: #edf2ff; }
+.checks { padding: 0 1rem 1rem; font-size: .875rem; color: var(--muted); }
+.inspector { border-left: 1px solid var(--line); padding: 1.2rem; min-width: 0; }
+.inspector h2, .history h2 { font-size: 1.05rem; }
+.inspector fieldset { min-width: 0; margin: 0; }
+.inspector .settings { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; padding: 1rem 0; border: none; }
+.inspector .operation { padding: .75rem; }
+.inspector .operation .dataset-title { margin-top: .5rem; }
+.inspector :disabled:is(input, select) { color: var(--muted); opacity: 1; }
+.history { padding: 1.15rem; }
+.history > .dataset-title { margin-bottom: .75rem; }
+.monitor { display: grid; gap: .6rem; grid-template-columns: minmax(0,1fr); }
+.monitor progress { width: 100%; accent-color: var(--blue); }
+.stages span { background: var(--soft); border-radius: 8px; padding: .55rem .75rem; font-size: .85rem; font-weight: 550; }
+.stages small { display: block; font-size: .8rem; }
+@media (max-width: 870px) {
+  .workbench { grid-template-columns: minmax(0, 1fr); }
+  .inspector { border-left: none; border-top: 1px solid var(--line); }
+  .canvas, .canvas .react-flow { min-height: 435px; }
+  .pipelines button { padding: .5rem .65rem; font-size: .83rem; }
+  .pipeline-bar .actions { width: 100%; }
+  .pipeline-bar button { flex: auto; }
+}

@@ -1,5 +1,11 @@
 # Data ownership and consistency
 
+## Pipeline revisions
+
+[006](../backend/internal/studio/migrations/006_pipelines.sql) stores immutable definitions under workspace, project, pipeline UUID and increasing revision. A composite reference pins the example schema through its version. The API role may read and insert revisions. A project lock serializes save keys, the latest revision check and the project revision increment. Same-key replays compare the actor, base revision, example, graph and name before returning the prior identity.
+
+Optional scoped foreign keys on clean-v1 jobs identify the exact revision. A partial index supports its run history. The existing job input reference binds the sole named port. Job, plan and outbox commit together. The attempt row records node position, fenced by active job, lease, attempt number and prior position. Progress can survive Redis loss. The final version references the exact job and parent under 005. Project deletion cascades through the versions to revisions and jobs.
+
 ## Implemented metadata
 
 PostgreSQL 17 is the tested target. [001_access](../backend/internal/studio/migrations/001_access.sql) creates principals, sessions, workspaces and additional memberships. Every successful user creation inserts both principal and owned workspace in one transaction. The owner's authority comes from the unique workspace owner. Additional grants have one constrained role per workspace and user. Session digests and key digests are distinct. Raw credentials never enter the schema.
