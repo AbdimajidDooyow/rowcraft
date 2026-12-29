@@ -21,6 +21,7 @@ export default function Pipelines({ path, project, token, versions, initial, can
   const [record, setRecord] = useState<Revision>()
   const [draft, setDraft] = useState<Draft>(empty)
   const [version, setVersion] = useState(initial)
+  const [secondary, setSecondary] = useState<Version>()
   const [runId, setRunId] = useState(job?.id)
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
@@ -40,7 +41,7 @@ export default function Pipelines({ path, project, token, versions, initial, can
     return !dirty || window.confirm('Discard unsaved pipeline changes?')
   }
 
-  async function open(id?: string, pin?: Pin, selectedRun?: string) {
+  async function open(id?: string, pin?: Pin, selectedRun?: string, secondaryPin?: Pin) {
     const ticket = ++generation.current
     setBusy(true)
     setError('')
@@ -51,6 +52,8 @@ export default function Pipelines({ path, project, token, versions, initial, can
       if (ticket !== generation.current) return
       const source = pin ?? next?.example
       setVersion(versions.find(v => v.dataset === source?.dataset && v.version === source.version) ?? initial)
+      const other = secondaryPin ?? next?.secondary
+      setSecondary(versions.find(v => v.dataset === other?.dataset && v.version === other.version))
       setRunId(selectedRun)
       setRecord(next)
       setList(items)
@@ -68,7 +71,7 @@ export default function Pipelines({ path, project, token, versions, initial, can
   }
 
   useEffect(() => {
-    open(undefined, job, job?.id)
+    open(undefined, job, job?.id, job?.secondary)
     return () => { generation.current++ }
   }, [])
 
@@ -87,7 +90,8 @@ export default function Pipelines({ path, project, token, versions, initial, can
     const parent = copy ? undefined : record
     const latest = list?.find(i => i.pipeline === parent?.pipeline)
     const { dataset, version: number } = version
-    const definition = { ...draft, example: { dataset, version: number } }
+    const definition = { ...draft, example: { dataset, version: number },
+      secondary: draft.graph.secondarySlot && secondary ? { dataset: secondary.dataset, version: secondary.version } : undefined }
     saveKey.current ||= crypto.randomUUID()
     try {
       const info = await request<Info>(base + (parent ? '/' + parent.pipeline + '/revisions' : ''), token,
@@ -101,7 +105,7 @@ export default function Pipelines({ path, project, token, versions, initial, can
       } else if (e instanceof ApiError && e.status === 422) {
         setIssue({ step: Number(e.step), text: e.step
           ? 'Check step ' + e.step + '. Choose existing columns, unique names and values that match the type.'
-          : 'Check the names, connections and operation settings.' })
+          : saveValidationMessage(e.code) })
       } else if (e instanceof ApiError && e.status === 400) setError('Reduce this pipeline to 64 KiB.')
       else fail(e)
     } finally {
@@ -133,8 +137,15 @@ export default function Pipelines({ path, project, token, versions, initial, can
       <button className="link" disabled={busy} onClick={() => { if (discard()) open() }}>Reload history</button>
     </p>}
     {list && (!record && !canWrite ? <div className="empty">An editor can create the first pipeline.</div> :
-      <Editor key={session} {...{ path, token, versions, version, canWrite, expired, busy, draft, record, dirty, issue, edit }}
+      <Editor key={session} {...{ path, token, versions, version, secondary, canWrite, expired, busy, draft, record, dirty, issue, edit }}
         url={base + '/' + key(record)} runId={runId} bind={v => { setVersion(v); saveKey.current = '' }}
+        bindSecondary={v => { setSecondary(v); saveKey.current = '' }}
         conflict={conflict} latest={latest?.revision} save={() => save()} close={pin => { if (discard()) close(pin) }} />)}
   </div>
+}
+
+function saveValidationMessage(code?: string) {
+  if (code === 'incompatible_schema') return 'The selected columns have incompatible schemas. Check column names and types.'
+  if (code === 'invalid_combination') return 'Check the operation and choose a valid column on both sides of each pair.'
+  return 'Check the input names, connections and operation settings.'
 }

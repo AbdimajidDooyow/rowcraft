@@ -27,3 +27,7 @@
   .views { gap: 0; }
   .views button { padding: .55rem .35rem; font-size: .83rem; }
 }
+
+.diff-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); gap: .5rem; }
+.diff-counts div { border: 1px solid var(--line); padding: .5rem .75rem; border-radius: .4rem; }
+.diff-counts dd { margin: .15rem 0 0; font-weight: 700; }

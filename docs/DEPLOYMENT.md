@@ -59,6 +59,12 @@ Drain jobs and stop both host processes. Use [backup and recovery](#backup-and-r
 
 Run setup, then restart matching API, worker and studio builds. The API gains revision reads and inserts. The worker can update only the additional attempt position field for tracking. The envelope and cleaning plans remain compatible. Earlier workers cannot track pipeline nodes. Keep older binaries offline, retain the schema and repair forward. Pause on hash mismatches, stalled claims, repeated expiry or missing lineage. Verify an authorized replay and compare output hashes.
 
+### Phase 07 upgrade
+
+Use a local backup before applying [007](../backend/internal/studio/migrations/007_multi_input.sql). Follow the [backup and recovery procedure](#backup-and-recovery) with a separate network-disabled PostgreSQL 17 container. Apply the migration in the restored catalog and compare project counts, ordered dataset/version identities and checksums. Run the disposable test suite before changing the retained catalog.
+
+Stop the API and worker, then run `node scripts/dev.mjs setup` from the updated checkout. It applies the additive schema and reapplies the existing grants. Start the API and worker from the same checkout and verify a disposable join with two exact lineage parents. Keep the original version identities and contents intact. If startup fails, inspect the migration and service diagnostics before changing any persisted data. The pre-upgrade backup remains the recovery point. Once multi-input runs have been saved, use a compatible release or forward repair to retain those records.
+
 ## Current verification workflow
 
 The [GitHub Actions workflow](../.github/workflows/ci.yml) defines one Ubuntu job for pushes and pull requests. It uses commit-pinned actions, read-only contents access, no persisted checkout credential and a ten-minute timeout. It installs the toolchains and runs the [shared script](../scripts/check.sh) with race detection required. There is no publishing or deployment step. See [README](../README.md) for local commands.

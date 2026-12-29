@@ -1,5 +1,15 @@
 # Project progress
 
+## 2026-12-29 · Phase 07 complete · Multi-input processing and comparison
+
+[D013](DECISIONS.md) delivers F10 and multi-parent F09. Revisions can bind two named immutable versions. The combination node supports inner and left joins, mapped unions and keyed comparison, with optional cleaning steps before or after it. Both examples and run bindings are validated for project scope and schema. The browser exposes comparison counts and links to both exact parents, the run and its revision.
+
+The shared [verification suite](TESTING.md#multi-input-verification) passed on Windows x64 with Go 1.27.5, LLVM-MinGW, Node 22.14.0, Docker Desktop and Chrome. `CI=true node scripts/dev.mjs check` covered the locked build, formatting, module checks, vet, PostgreSQL, RabbitMQ and Redis integration, worker restart, Chrome and the race detector. The fixture verified one added, one removed, one changed and one unchanged row and a matching historical replay checksum. Tests covered missing and duplicate keys, incompatible schemas, foreign bindings, rollback and a join exceeding its cardinality budget. The Chrome editor was inspected at 360 and 1200 pixels. `npm audit`, `govulncheck ./...` and `actionlint` passed. Hosted results are tracked by the [Verify workflow](https://github.com/AbdimajidDooyow/rowcraft/actions/workflows/ci.yml).
+
+Migration 007 was rehearsed on a network-disabled restore before upgrading the retained local catalog. A restricted-role run published three typed rows with both exact parents and a matching checksum. The exercise project was removed. The original project and 11 version identities and checksums matched before and after with zero checksum mismatches. The local API, worker and studio are running.
+
+A graph has two slots, one binary operation, up to sixteen total operations and a single published output. The 4 MiB bounds apply to each encoded input and output. The combination budget is 50,000 rows, 400,000 cells and 128 columns. Phase 08 is unstarted.
+
 ## 2026-12-29 · Phase 06 complete · Reusable visual pipelines
 
 [D012](DECISIONS.md) completes O05. Delivered F07 and the pipeline portions of F08, F09, Q05 and Q07. The editor supports pointer and keyboard connections, operation configuration, undo, revision history and named bindings. The server checks graph and schema compatibility before dispatch. Runs use the existing cleaning engine and durable workers. Each attempt records its node, and successful runs append one immutable version linked to the pinned input, revision and parameters.

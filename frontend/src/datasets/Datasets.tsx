@@ -107,7 +107,7 @@ export function Datasets({ project, path, token, canWrite, expired, back }: Prop
         replace={mode === 'replace' ? active : undefined} expired={expired} done={saved}
         cancel={() => setMode('browse')} /> :
         active ? <Explorer inspect={job => setPipeline({ job })} key={active.dataset + '/' + active.version} version={active}
-          versions={history} select={choose} open={version => openVersion({ dataset: active.dataset, version })}
+          versions={history} catalog={versions} openParent={openVersion} select={choose} open={version => openVersion({ dataset: active.dataset, version })}
           token={token} path={path} expired={expired} canWrite={canWrite} /> :
           <div className="empty"><h2>No datasets yet</h2>
             <p>{canWrite ? 'Import a CSV to explore its rows and columns.' : 'An editor can add the first dataset.'}</p>

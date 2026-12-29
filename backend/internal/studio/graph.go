@@ -8,11 +8,12 @@ import (
 )
 
 type Node struct {
-	ID   string  `json:"id"`
-	Kind string  `json:"kind"`
-	Step *Step   `json:"step,omitempty"`
-	X    float64 `json:"x"`
-	Y    float64 `json:"y"`
+	Combine *Combine `json:"combine,omitempty"`
+	ID      string   `json:"id"`
+	Kind    string   `json:"kind"`
+	Step    *Step    `json:"step,omitempty"`
+	X       float64  `json:"x"`
+	Y       float64  `json:"y"`
 }
 
 type Edge struct {
@@ -23,10 +24,11 @@ type Edge struct {
 }
 
 type Graph struct {
-	Engine string `json:"engine"`
-	Slot   string `json:"slot"`
-	Nodes  []Node `json:"nodes"`
-	Edges  []Edge `json:"edges"`
+	SecondarySlot string `json:"secondarySlot,omitempty"`
+	Engine        string `json:"engine"`
+	Slot          string `json:"slot"`
+	Nodes         []Node `json:"nodes"`
+	Edges         []Edge `json:"edges"`
 }
 
 var nodeID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
@@ -39,13 +41,13 @@ func validLabel(s string) bool {
 // Visiting every node from the unique source also excludes detached cycles.
 func (g Graph) compile(columns []Column) (*Plan, error) {
 	invalid := &CSVError{"invalid_graph", 0}
-	if len(g.Nodes) < 3 || len(g.Nodes) > 18 || len(g.Edges) != len(g.Nodes)-1 || !validLabel(g.Slot) {
+	if len(g.Nodes) < 3 || len(g.Nodes) > 18 || len(g.Edges) != len(g.Nodes)-1 || !validLabel(g.Slot) || g.SecondarySlot != "" {
 		return nil, invalid
 	}
 	nodes := map[string]Node{}
 	var start, end string
 	for _, n := range g.Nodes {
-		if !nodeID.MatchString(n.ID) || nodes[n.ID].ID != "" || n.X < -10000 || n.X > 10000 || n.Y < -10000 || n.Y > 10000 || (n.Kind == "transform") != (n.Step != nil) {
+		if n.Combine != nil || !nodeID.MatchString(n.ID) || nodes[n.ID].ID != "" || n.X < -10000 || n.X > 10000 || n.Y < -10000 || n.Y > 10000 || (n.Kind == "transform") != (n.Step != nil) {
 			return nil, invalid
 		}
 		switch n.Kind {

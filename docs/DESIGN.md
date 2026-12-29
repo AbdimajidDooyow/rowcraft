@@ -30,6 +30,8 @@ The focusable summary reports connection and operation problems. Save validates 
 
 Run history lists attempts and highlights the node being processed. Review failed node moves focus to its inspector. Correct the step, save and run again. A run refers to saved operations even when a draft is open. Source details on a published version link back to that run and revision. Readers can inspect and navigate.
 
+Choose + Combine inputs to add a second named slot and a combination node. Use the two table-input selectors or the separate canvas ports to wire it. Both binding selectors show dataset name and exact version. The inspector uses labeled column pairs, join type and duplicate handling. Compare keeps the baseline on the left and announces the four totals with text labels. A derived version links to each parent, including a parent saved under another dataset in the project.
+
 The remaining interaction model is proposed for future [product journeys](PRODUCT.md).
 
 ## Workspace

@@ -92,6 +92,24 @@ Save returns 201 and Location. GET `/{pipeline}/revisions/{revision}` retrieves 
 
 All writes require editor access (403 for readers). Inaccessible objects return 404. All POSTs require an Idempotency-Key UUID. Repeat the identical request and key after a lost response to recover the same identity. Changed valid payloads conflict with 409. Revision keys are separate from shared job keys. Retain both until project deletion. Follow the output producer through its parent transform job to the revision, named input, exact dataset version and parameters. See [OpenAPI](../backend/openapi.json).
 
+### Two-input pipelines
+
+Use the same pipeline and revision routes. A save request with `graph.engine: "multi-v1"` includes the original `example` and a second `secondary: {dataset, version}` example. The graph adds `secondarySlot` and has exactly one node each of kind `input`, `secondary`, `combine` and `output`. A combination node accepts `in` (left) and `right` and publishes `out`. Unary transforms use their existing ports. A transformation may precede the combination on either input or follow it. Each port connects once, all nodes contribute to the one output, and there are at most 16 operation nodes including the combination.
+
+Run with `{dataset, version, slot, secondary: {dataset, version, slot}}`. Both UUID/version pairs must be in the current project and match the ordered schema of their corresponding examples. Roles are named independently of wiring. The same immutable version may be used in both roles. Readers can inspect both pins but cannot submit or cancel. Missing or incorrect names and incompatible schemas fail with 422 and no job or outbox row. Hidden inputs fail with 404. Retry with the same UUID and both original pins. A changed pin on an existing request key fails with 409.
+
+| Combination | Configuration and ordered output |
+| --- | --- |
+| `join` | Set `mode` to `inner` or `left` and `duplicates` to `reject` or `allow`. Supply one or more ordered key `pairs: [{left, right}]`. The result contains every left column followed by every right column prefixed with `right.`. Walk left rows in source order, then matching right rows in source order. An unmatched left row has null right fields in left mode. |
+| `union` | Supply one pair for each column on both sides. Use each column once with identical paired types. The pair order sets the output schema using left names. Project both inputs and retain all rows and duplicates, left before right. |
+| `compare` | Supply one or more ordered key pairs. Other columns must match by exact name and type, with independent column order. The output has `change`, the left key names, then `before.<column>` and `after.<column>` for each non-key field in left schema order. Walk the baseline in source order, then append added rows in right source order. An absent side is null. The job's `output.diff` reports added, removed, changed and unchanged counts at the comparison node. Downstream transforms may change the published rows. |
+
+Paired columns must have identical types. No column can appear twice on one side. Output names must be unique. Keys use exact typed tuple equality. For example, decimal 1.00 equals 1.0, padded text IDs retain zeros and text comparisons are case-sensitive. Both null and empty key components cause `missing_key`. With repeated keys, compare and the reject join fail with `duplicate_key`. The allow join produces the Cartesian product within each matching key. For comparison payloads, null and empty differ and numeric values compare by exact value. Source representations are retained in the output.
+
+Combination output ceilings are 50,000 rows, 400,000 cells, 128 columns and 4 MiB encoded. A join checks its exact row and cell expansion before materializing it. `cardinality_limit`, `missing_key` and `duplicate_key` are terminal outcomes on the attempt. Byte exhaustion reports `resource_limit`. Failed jobs expose no result or derived version.
+
+A successful run appends to the primary binding's dataset, including a reproducible typed checksum. The existing `parent` and `producer` fields identify the primary version and run. A new `secondary: {dataset, version}` property identifies the second parent in catalog versions, revision examples and run projections. Poll or cancel a specific multi-input run using its returned `/transforms/{job}` location on the primary version. The latest direct cleaning result remains separate from multi-input runs.
+
 ## Quality profiles
 
 Append `/{dataset}/versions/{version}/profiles` to the dataset base above. Use a positive version and lowercase UUIDs. All routes reauthorize the exact workspace, project and version. Readers can inspect. Owners and editors can submit and cancel. See [OpenAPI](../backend/openapi.json).

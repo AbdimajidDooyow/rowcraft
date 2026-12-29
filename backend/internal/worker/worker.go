@@ -201,11 +201,20 @@ func (w Worker) execute(ctx context.Context, l studio.Lease) (bool, error) {
 		if l.Pipeline {
 			enter = func(index int) error { return w.Store.EnterNode(work, l, index) }
 		}
-		output, err = source.ExecutePlan(work, *l.Plan, w.Engine, w.MemoryMB, report, enter)
+		if l.Plan.Graph != nil {
+			var secondary *studio.CSV
+			secondary, err = w.Store.SecondarySource(work, l)
+			if err == nil {
+				output, err = l.Plan.Graph.ExecuteMulti(work, source, secondary, w.Engine, w.MemoryMB, report, enter)
+			}
+		} else {
+			output, err = source.ExecutePlan(work, *l.Plan, w.Engine, w.MemoryMB, report, enter)
+		}
 	} else if err == nil {
 		result, err = source.Analyze(work, w.Engine, w.MemoryMB, report)
 	}
 	outcome := "succeeded"
+	var dataError *studio.CSVError
 	switch {
 	case errors.Is(work.Err(), context.DeadlineExceeded):
 		outcome = "timeout"
@@ -215,6 +224,8 @@ func (w Worker) execute(ctx context.Context, l studio.Lease) (bool, error) {
 		outcome = "integrity"
 	case errors.Is(err, studio.ErrCapacity):
 		outcome = "resource_limit"
+	case errors.As(err, &dataError) && (dataError.Code == "missing_key" || dataError.Code == "duplicate_key" || dataError.Code == "cardinality_limit"):
+		outcome = dataError.Code
 	case err != nil:
 		outcome = "transient"
 	}

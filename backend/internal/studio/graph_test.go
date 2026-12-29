@@ -9,12 +9,12 @@ import (
 )
 
 func ordersGraph() Graph {
-	return Graph{"clean-v1", "Orders", []Node{
+	return Graph{Engine: "clean-v1", Slot: "Orders", Nodes: []Node{
 		{ID: "out", Kind: "output"},
 		{ID: "b", Kind: "transform", Step: &Step{Op: "derive", Column: "id", Name: "size", Mode: "length"}},
 		{ID: "a", Kind: "transform", Step: &Step{Op: "trim", Column: "id"}},
 		{ID: "in", Kind: "input"},
-	}, []Edge{{"b", "out", "out", "in"}, {"in", "a", "out", "in"}, {"a", "b", "out", "in"}}}
+	}, Edges: []Edge{{"b", "out", "out", "in"}, {"in", "a", "out", "in"}, {"a", "b", "out", "in"}}}
 }
 
 func TestGraph(t *testing.T) {
@@ -81,7 +81,7 @@ func TestPipelineAdmission(t *testing.T) {
 	}
 	must(s.Migrate(ctx))
 	must(s.Migrate(ctx))
-	def := Definition{"Normalize", Input{dataset, 1}, ordersGraph()}
+	def := Definition{Name: "Normalize", Example: Input{dataset, 1}, Graph: ordersGraph()}
 	first, err := s.SaveRevision(ctx, scope, RevisionRef{}, def, id(4))
 	must(err)
 	race := make(chan error, 2)
@@ -94,7 +94,7 @@ func TestPipelineAdmission(t *testing.T) {
 	if !(a == nil && errors.Is(b, ErrStale) || b == nil && errors.Is(a, ErrStale)) {
 		t.Fatal("concurrent save", a, b)
 	}
-	for _, binding := range []Binding{{}, {Input{dataset, 3}, "Orders"}, {Input{dataset, 1}, "wrong"}} {
+	for _, binding := range []Binding{{}, {Input: Input{dataset, 3}, Slot: "Orders"}, {Input: Input{dataset, 1}, Slot: "wrong"}} {
 		if _, err = s.RunPipeline(ctx, scope, first.RevisionRef, binding, id(7)); err == nil {
 			t.Fatal("accepted invalid binding")
 		}
@@ -108,7 +108,7 @@ func TestPipelineAdmission(t *testing.T) {
 	}
 	count("profile_jobs", 0)
 	count("profile_outbox", 0)
-	binding := Binding{Input{dataset, 2}, "Orders"}
+	binding := Binding{Input: Input{dataset, 2}, Slot: "Orders"}
 	job, err := s.RunPipeline(ctx, scope, first.RevisionRef, binding, id(8))
 	must(err)
 	again, err := s.RunPipeline(ctx, scope, first.RevisionRef, binding, id(8))

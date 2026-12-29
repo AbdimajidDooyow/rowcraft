@@ -2,7 +2,7 @@ export type Workspace = { id: string; owner: string; role: 'reader' | 'editor' |
 export type Project = { id: string; name: string; revision: number }
 
 export class ApiError extends Error {
-  constructor(readonly status: number, readonly step?: string) {
+  constructor(readonly status: number, readonly step?: string, readonly code?: string) {
     super(`Request failed with status ${status}`)
   }
 }
@@ -18,7 +18,10 @@ export async function request<T>(path: string, token?: string, method = 'GET',
     method, headers, body: JSON.stringify(data), credentials: 'omit',
     redirect: 'error', signal: AbortSignal.timeout(10000),
   })
-  if (!response.ok) throw new ApiError(response.status, response.headers.get('X-Step') ?? undefined)
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new ApiError(response.status, response.headers.get('X-Step') ?? undefined, body?.code)
+  }
   return response.status === 204 ? undefined as T : response.json()
 }
 

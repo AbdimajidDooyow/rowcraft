@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ApiError, message, request } from '../api'
 import type { Column, Values, Version } from './csv'
+import type { Graph, Pin } from '../pipelines/graph'
 import { Cells } from './Cells'
 import { newStep, nextColumns, StepEditor, type Step } from './StepEditor'
 import { outcomes, useJob } from './useJob'
@@ -12,11 +13,14 @@ type Review = {
   suggestions: { step: Step; affected: number; row: number; first?: number; before: string; after: string | null }[]
 }
 type Plan = { engine: 'clean-v1'; steps: Step[] }
+type Diff = { added: number; removed: number; changed: number; unchanged: number }
+
 export type Job = {
+  secondary?: Pin
   pipeline?: { pipeline: string; revision: number }
   dataset: string; version: number; createdAt: string; finishedAt: string | null
-  id: string; state: string; progress: number; plan: Plan; attempts: { number: number; outcome: string; nodeIndex: number; startedAt: string; endedAt: string | null }[]
-  output?: { version: number; checksum: string; counts: Counts[]; duplicates: number }
+  id: string; state: string; progress: number; plan: Plan | { engine: 'multi-v1'; steps: null; graph: Graph }; attempts: { number: number; outcome: string; nodeIndex: number; startedAt: string; endedAt: string | null }[]
+  output?: { version: number; checksum: string; counts: Counts[]; duplicates: number; diff?: Diff }
 }
 type Props = {
   base: string; token: string; version: Version; columns: Column[]; canWrite: boolean
@@ -34,7 +38,9 @@ export function RunDetails({ job }: { job: Job }) {
     {job.pipeline && <p>Pipeline <code>{job.pipeline.pipeline}</code> · Revision {job.pipeline.revision}</p>}
     <p>Run <code>{job.id}</code></p>
     {job.attempts.map(a => <p key={a.number}>Attempt {a.number} · {outcomes[a.outcome] ?? a.outcome}</p>)}
-    {job.plan.steps.map((step, i) => <p key={i}>Step {i + 1} <code>{JSON.stringify(step)}</code></p>)}
+    {job.plan.steps?.map((step, i) => <p key={i}>Step {i + 1} <code>{JSON.stringify(step)}</code></p>)}
+    {job.plan.engine === 'multi-v1' && job.plan.graph.nodes.filter(n => n.step || n.combine)
+      .map(n => <p key={n.id}><code>{JSON.stringify(n.step ?? n.combine)}</code></p>)}
     {job.output && <>
       <p>SHA-256 <code>{job.output.checksum}</code></p>
       <p>{job.output.duplicates} repeated rows across all columns</p>
@@ -42,10 +48,19 @@ export function RunDetails({ job }: { job: Job }) {
   </details>
 }
 
+export function ComparisonCounts({ diff }: { diff?: Diff }) {
+  return diff && <dl className="diff-counts" aria-label="Comparison counts">
+    <div><dt>Added</dt><dd>{diff.added}</dd></div>
+    <div><dt>Removed</dt><dd>{diff.removed}</dd></div>
+    <div><dt>Changed</dt><dd>{diff.changed}</dd></div>
+    <div><dt>Unchanged</dt><dd>{diff.unchanged}</dd></div>
+  </dl>
+}
+
 export function Lineage({ url, token, expired, inspect }: { inspect: (job: Job) => void; url: string; token: string; expired: Props['expired'] }) {
   const { job, error, retry } = useJob<Job>(url, token, expired)
   if (error) return <p role="alert">{error} <button onClick={retry}>Retry</button></p>
-  return job ? <>{job.pipeline && <button className="link" onClick={() => inspect(job)}>Open pipeline revision {job.pipeline.revision}</button>}<RunDetails job={job} /><Totals counts={job.output!.counts} /></> : <p>Loading run…</p>
+  return job ? <>{job.pipeline && <button className="link" onClick={() => inspect(job)}>Open pipeline revision {job.pipeline.revision}</button>}<ComparisonCounts diff={job.output?.diff} /><RunDetails job={job} /><Totals counts={job.output!.counts} /></> : <p>Loading run…</p>
 }
 
 export function Transform({ base, token, version, columns, canWrite, expired, open }: Props) {
@@ -98,7 +113,7 @@ export function Transform({ base, token, version, columns, canWrite, expired, op
           : output ? 'Saved version ' + output.version : job ? 'Run ' + job.state : 'Run unavailable'}</strong>
         <div className="actions">
           {active && canWrite && <button className="secondary" disabled={busy} onClick={() => load('DELETE', job.id)}>Cancel run</button>}
-          {job && !locked && canWrite && <button className="secondary" onClick={() => { edit(job.plan.steps); setReference(job) }}>Load run steps</button>}
+          {job && !locked && canWrite && <button className="secondary" onClick={() => { edit(job.plan.steps ?? []); setReference(job) }}>Load run steps</button>}
           {output && <button onClick={() => open(output.version)}>Open version {output.version}</button>}
         </div>
       </div>

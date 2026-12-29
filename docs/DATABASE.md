@@ -6,6 +6,12 @@
 
 Optional scoped foreign keys on clean-v1 jobs identify the exact revision. A partial index supports its run history. The existing job input reference binds the sole named port. Job, plan and outbox commit together. The attempt row records node position, fenced by active job, lease, attempt number and prior position. Progress can survive Redis loss. The final version references the exact job and parent under 005. Project deletion cascades through the versions to revisions and jobs.
 
+## Two-input revisions and lineage
+
+[007](../backend/internal/studio/migrations/007_multi_input.sql) adds a nullable secondary dataset and version pair to revisions and jobs. Both pairs use composite workspace and project foreign keys and a partial index for secondary lookups. The engine discriminator requires a complete pair for a multi-input record. Older rows retain their original example, input, producer, result and checksum.
+
+Submission checks both examples and both bound versions and commits the run and outbox together. The worker reads both sources using the fenced attempt and full scoped version identity. The version keeps its primary parent and the exact producing run. The catalog resolves the second parent from that immutable run. Consumers receive both parent identities only after scoped authorization. Cancellation, expiration and publication are serialized by the existing job and project locks.
+
 ## Implemented metadata
 
 PostgreSQL 17 is the tested target. [001_access](../backend/internal/studio/migrations/001_access.sql) creates principals, sessions, workspaces and additional memberships. Every successful user creation inserts both principal and owned workspace in one transaction. The owner's authority comes from the unique workspace owner. Additional grants have one constrained role per workspace and user. Session digests and key digests are distinct. Raw credentials never enter the schema.

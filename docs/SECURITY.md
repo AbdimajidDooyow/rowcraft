@@ -47,6 +47,8 @@ The CLI receives fixed statements on stdin with allowlisted memory settings and 
 
 The additional controls and review scenarios below are proposals for future capabilities.
 
+Both multi-input example and run bindings resolve in the authorized project before admission. Foreign IDs produce 404 and no dispatch intent. Workers load the sources using the scoped pins and active attempt. Missing keys, repeated keys under the reject policy and oversized combinations expose only safe outcome codes. A client can follow both lineage parents after catalog authorization.
+
 ## Trust boundaries
 
 Treat browsers, clients, filenames, dataset contents, graph definitions, broker messages and restored artifacts as untrusted inputs. Protect dataset contents, derived summaries, credentials, execution capacity and lineage integrity. Model accidental disclosure between projects as well as deliberate abuse.

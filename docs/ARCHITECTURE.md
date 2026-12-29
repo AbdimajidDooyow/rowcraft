@@ -30,7 +30,9 @@ Full runs share D010's admission, envelope, dispatcher, consumers and Redis name
 
 The [editor](../frontend/src/pipelines/Editor.tsx) keeps typed edits separate from React Flow viewport state. The [pipeline API](../backend/internal/httpapi/pipelines.go) submits an immutable [revision](../backend/internal/studio/pipelines.go) and named version binding. The [graph compiler](../backend/internal/studio/graph.go) derives a clean-v1 plan by following edges and validating successive schemas. One bounded worker attempt verifies the source, records entry to each operation and stages the final result. This preserves the same authorization, interruption and publication boundaries as cleaning. The worker needs neither graph editing privileges nor a separate queue.
 
-Branching, multi-input processing and bulk artifact designs remain proposals.
+### Two-input pipelines
+
+The `multi-v1` compiler traverses both input branches and validates schemas through a single join, union or comparison, with optional transforms. The worker verifies both immutable inputs under the same lease and evaluates operations in dependency order. The bounded Go evaluator computes expansion limits before a join builds output rows. Publication uses the same fence as a single-input run. Both parents come from the scoped run input references. See [D013](DECISIONS.md).
 
 ## Responsibilities
 

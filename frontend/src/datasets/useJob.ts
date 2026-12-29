@@ -5,6 +5,8 @@ type Action = 'GET' | 'POST' | 'DELETE'
 export const outcomes: Record<string, string> = {
   expired: 'Worker lost its lease', transient: 'Temporary service interruption',
   integrity: 'Source verification failed', resource_limit: 'Analysis exceeded the worker budget',
+  missing_key: 'A key is null or empty', duplicate_key: 'A key occurs more than once',
+  cardinality_limit: 'The operation would exceed the output row or cell limit',
   timeout: 'Analysis timed out', access_revoked: 'Editor access was removed',
 }
 

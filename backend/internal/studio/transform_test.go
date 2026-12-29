@@ -37,7 +37,7 @@ func TestTransform(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.step.Op, func(t *testing.T) {
-			r, n, err := c.transform(ctx, Plan{"clean-v1", []Step{tc.step}}, 100, nil)
+			r, n, err := c.transform(ctx, Plan{Engine: "clean-v1", Steps: []Step{tc.step}}, 100, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -60,7 +60,7 @@ func TestTransform(t *testing.T) {
 			t.Fatal("wrong schema")
 		})
 	}
-	p := Plan{"clean-v1", []Step{
+	p := Plan{Engine: "clean-v1", Steps: []Step{
 		{Op: "cast", Column: "amount", Target: "decimal", Mode: "null"},
 		{Op: "deduplicate", Columns: []string{"amount"}},
 		{Op: "filter", Column: "amount", Mode: "gt", Value: literal("2.0")},
@@ -85,7 +85,7 @@ func TestTransform(t *testing.T) {
 		{Op: "filter", Column: "id", Mode: "eq"}, {Op: "derive", Column: "name", Name: "x", Mode: "eval"},
 		{Op: "select", Columns: []string{"id", "id"}}, {Op: "deduplicate"},
 	} {
-		if _, err := (Plan{"clean-v1", []Step{bad}}).compile(c.Columns); err == nil {
+		if _, err := (Plan{Engine: "clean-v1", Steps: []Step{bad}}).compile(c.Columns); err == nil {
 			t.Fatal("unsafe step", bad.Op)
 		}
 	}
@@ -113,7 +113,7 @@ func TestSuggestionsUseExecutionSemantics(t *testing.T) {
 		t.Fatal("incorrect evidence")
 	}
 	for _, fix := range []Suggestion{cast, d} {
-		_, counts, err := c.transform(ctx, Plan{"clean-v1", []Step{fix.Step}}, c.Count, nil)
+		_, counts, err := c.transform(ctx, Plan{Engine: "clean-v1", Steps: []Step{fix.Step}}, c.Count, nil)
 		if err != nil || fix.Affected != 1 || counts[0].Invalid+counts[0].Removed != fix.Affected {
 			t.Fatal("incorrect predicted impact")
 		}

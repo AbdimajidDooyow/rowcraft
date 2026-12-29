@@ -26,6 +26,7 @@ type Import struct {
 }
 
 type Version struct {
+	Secondary   *Input    `json:"secondary,omitempty"`
 	Parent      *int      `json:"parent,omitempty"`
 	Producer    *string   `json:"producer,omitempty"`
 	Dataset     string    `json:"dataset"`
@@ -77,12 +78,16 @@ const versionSQL = `d.id::text,d.name,v.version,v.filename,v.created_at,
  v.row_count,jsonb_array_length(v.columns),octet_length(v.source),v.checksum,v.dialect,v.literal_null
  FROM dataset_versions v JOIN datasets d ON
  (d.workspace_id,d.project_id,d.id)=(v.workspace_id,v.project_id,v.dataset_id)
- WHERE v.workspace_id=$1 AND v.project_id=$2`
+`
+
+const versionScope = ` WHERE v.workspace_id=$1 AND v.project_id=$2`
+
+const versionProducer = ` LEFT JOIN profile_jobs j ON j.id=v.producer AND (j.workspace_id,j.project_id)=(v.workspace_id,v.project_id)`
 
 func (s *Store) Versions(ctx context.Context, scope DatasetScope) ([]Version, error) {
 	var result []Version
 	err := s.catalog(ctx, scope, false, false, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, "SELECT v.parent,v.producer::text,"+versionSQL+" ORDER BY d.name,v.version DESC", scope.Workspace, scope.Project)
+		rows, err := tx.Query(ctx, "SELECT "+secondaryJSON+",v.parent,v.producer::text,"+versionSQL+versionProducer+versionScope+" ORDER BY d.name,v.version DESC", scope.Workspace, scope.Project)
 		if err != nil {
 			return err
 		}
@@ -169,7 +174,7 @@ func (s *Store) Publish(ctx context.Context, scope DatasetScope, key string, in 
 				return err
 			}
 		}
-		rows, err := tx.Query(ctx, "SELECT NULL::integer,NULL::text,"+versionSQL+" AND v.request_key=$3 AND v.imported_by=$4", ws, project, key, actor)
+		rows, err := tx.Query(ctx, "SELECT NULL::jsonb,NULL::integer,NULL::text,"+versionSQL+versionScope+" AND v.request_key=$3 AND v.imported_by=$4", ws, project, key, actor)
 		if err != nil {
 			return err
 		}

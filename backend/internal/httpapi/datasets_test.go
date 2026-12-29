@@ -256,6 +256,32 @@ func TestDatasetAPI(t *testing.T) {
 		t.Fatal("missing revision")
 	}
 	profile("DELETE", a, runPath, "", 200)
+	foreignUpload := upload(b, other, next, key, payload(next, ""), false)
+	check("POST", other, foreignUpload, 201)
+	var foreign studio.Version
+	if err := json.Unmarshal(foreignUpload.Body.Bytes(), &foreign); err != nil {
+		t.Fatal(err)
+	}
+	multi := fmt.Sprintf(`{"name":"Join","example":{"dataset":"%s","version":1},"secondary":{"dataset":"%s","version":2},"graph":{"slot":"month","secondarySlot":"historical","engine":"multi-v1",
+	 "nodes":[{"id":"i","kind":"input"},{"id":"s","kind":"secondary"},{"id":"o","kind":"output"},{"id":"m","kind":"combine","combine":{"op":"join","mode":"inner","duplicates":"reject","pairs":[{"left":"id","right":"id"}]}}],
+	 "edges":[{"source":"i","target":"m","from":"out","to":"in"},{"source":"s","target":"m","from":"out","to":"right"},{"source":"m","target":"o","from":"out","to":"in"}]}}`, v.Dataset, v.Dataset)
+	multiItem := strings.TrimPrefix(call(a, base, multi, "4", 201).Header().Get("Location"), "/api/v1")
+	call(b, multiItem, "", "0", 200)
+	call(a, multiItem+"/runs", binding, "5", 422)
+	multiBinding := func(dataset string, version int) string {
+		return fmt.Sprintf(`{"slot":"month","dataset":"%s","version":1,"secondary":{"slot":"historical","dataset":"%s","version":%d}}`, v.Dataset, dataset, version)
+	}
+	call(a, multiItem+"/runs", multiBinding(foreign.Dataset, 1), "5", 404)
+	call(b, multiItem+"/runs", multiBinding(v.Dataset, 2), "5", 403)
+	multiRun := call(a, multiItem+"/runs", multiBinding(v.Dataset, 2), "5", 202)
+	multiPath := strings.TrimPrefix(multiRun.Header().Get("Location"), "/api/v1")
+	multiJob := profile("GET", b, multiPath, "", 200)
+	if multiJob.Secondary == nil || multiJob.Secondary.Dataset != v.Dataset || multiJob.Secondary.Version != 2 || multiJob.Profiler != "multi-v1" {
+		t.Fatal("missing second input")
+	}
+	call(a, multiItem+"/runs", multiBinding(v.Dataset, 1), "5", 409)
+	profile("DELETE", a, multiPath, "", 200)
+	call(b, multiItem, "", "0", 200)
 	list(a, 200, 2)
 	check("POST", path, upload(b, path, next, key2, replacement, false), 403)
 	if err := store.SetRole(ctx, "alice", "bob", "none"); err != nil {

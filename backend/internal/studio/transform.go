@@ -14,6 +14,7 @@ import (
 
 // Engine pins all operator and scalar semantics together.
 type Plan struct {
+	Graph  *Graph `json:"graph,omitempty"`
 	Engine string `json:"engine"`
 	Steps  []Step `json:"steps"`
 }
@@ -52,7 +53,7 @@ func validScalar(v, kind string) bool {
 }
 
 func (p Plan) compile(schema []Column) ([]operation, error) {
-	if p.Engine != "clean-v1" || len(p.Steps) < 1 || len(p.Steps) > 16 {
+	if p.Engine != "clean-v1" || p.Graph != nil || len(p.Steps) < 1 || len(p.Steps) > 16 {
 		return nil, &CSVError{"invalid_plan", 0}
 	}
 	var ops []operation

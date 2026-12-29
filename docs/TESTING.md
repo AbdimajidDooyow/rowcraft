@@ -17,6 +17,17 @@ For direct Bash or Go checks, set `ROWCRAFT_TEST_DATABASE_URL` to a disposable P
 - Run `go test -race -count=10 -run TestAccess ./internal/httpapi` to repeat competing edits and check that exactly one returns 200, the other returns 412 and the revision advances once.
 - For dependency changes run `npm audit` from frontend and `govulncheck ./...` from backend. Inspect the staged diff for credentials and test data. When changing operator commands, smoke-test the compiled binaries with disposable credentials and inspect log output for leaks.
 
+### Multi-input verification
+
+Use the shared [baseline](../backend/internal/studio/testdata/comparison/before.csv) and [current](../backend/internal/studio/testdata/comparison/after.csv) files. The expected categories in output order are unchanged for 01, changed for 02, removed for 03 and added for 04. The equivalent decimal spellings for 01 must compare equal. The baseline and current columns have different orders.
+
+1. In a temporary project, import current and baseline. Open **Pipelines**, choose **New pipeline**, enter a name and choose **+ Combine inputs**. Bind the baseline to Source and the current file to Reference. Select **Compare by key** and add the pair `id → id`. Save and run. Check the four counts, each one, and the preview rows. Use keyboard controls for the operation, pair and binding controls.
+2. Rebind Reference to the baseline and check the ordered-schema warning and disabled run button. Restore the original binding. Edit the combination to **Join**, recreate the id pair and save a new revision. Run the inner join and expect two rows. Open source details and follow both immutable parents. A left join adds the baseline-only row with null right fields.
+3. Change the operation to **Union** and map the three columns by name. Expect six rows in source order with the baseline columns first in their original order. Reopen the original comparison revision and confirm a replay produces the same checksum.
+4. Bind a file containing 300 copies of the same padded text ID to both slots of a new join. Allow repeated keys and run. Expect the cardinality warning at the join node, a recovery button and no published version. Under the reject policy expect a duplicate-key failure. Comparison rejects null, empty and repeated keys.
+
+`node scripts/dev.mjs check` includes the [operator and migration tests](../backend/internal/studio/multi_test.go) and [Chrome flow](../frontend/test/multi-input.mjs). The store checks foreign example and run bindings before admission, schema mismatches, matching request replay, changed pins, scoped lineage, replay fencing and upgrade from 006. Chrome runs the fixture through the broker, inspects both parents and confirms that the oversized join leaves the version list unchanged. Use the isolated [007 upgrade rehearsal](DEPLOYMENT.md#phase-07-upgrade) before updating a retained local catalog.
+
 ### Manual CSV walkthrough
 
 1. Start the [local studio](../README.md), sign in with the developer key, and create a **new** project for this exercise. Open datasets. Save the block below as UTF-8 `orders.csv`.

@@ -55,3 +55,7 @@
   .pipeline-bar .actions { width: 100%; }
   .pipeline-bar button { flex: auto; }
 }
+
+.combine-settings { display: grid; gap: .75rem; min-width: 0; }
+.combine-settings .pair { display: grid; gap: .5rem; padding: .65rem; border: 1px solid var(--line); border-radius: .4rem; }
+.combine-settings .pair button { justify-self: start; }

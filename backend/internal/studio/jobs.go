@@ -20,6 +20,7 @@ type Attempt struct {
 }
 
 type Job struct {
+	Secondary  *Input       `json:"secondary,omitempty"`
 	Pipeline   *RevisionRef `json:"pipeline,omitempty"`
 	Plan       *Plan        `json:"plan,omitempty"`
 	Output     *Output      `json:"output,omitempty"`
@@ -45,12 +46,12 @@ func (s *Store) Submit(ctx context.Context, scope DatasetScope, in Input, key st
 }
 
 func (s *Store) SubmitPlan(ctx context.Context, scope DatasetScope, in Input, key string, plan *Plan) (Job, error) {
-	return s.submit(ctx, scope, in, key, plan, nil, "")
+	return s.submit(ctx, scope, in, key, plan, nil, nil)
 }
 
 const pipelineJSON = "CASE WHEN pipeline_id IS NOT NULL THEN jsonb_build_object('pipeline',pipeline_id,'revision',pipeline_revision) END"
 
-func (s *Store) submit(ctx context.Context, scope DatasetScope, in Input, key string, plan *Plan, ref *RevisionRef, slot string) (Job, error) {
+func (s *Store) submit(ctx context.Context, scope DatasetScope, in Input, key string, plan *Plan, ref *RevisionRef, binding *Binding) (Job, error) {
 	kind := "full-v1"
 	if plan != nil || ref != nil {
 		kind = "clean-v1"
@@ -59,7 +60,7 @@ func (s *Store) submit(ctx context.Context, scope DatasetScope, in Input, key st
 	if !uuid.MatchString(key) {
 		return Job{}, &CSVError{"invalid_key", 0}
 	}
-	if !uuid.MatchString(in.Dataset) || in.Version < 1 {
+	if !uuid.MatchString(in.Dataset) || in.Version < 1 || in.Version > 2147483647 {
 		return Job{}, ErrHidden
 	}
 	err := s.catalog(ctx, scope, true, true, func(tx pgx.Tx) error {
@@ -69,21 +70,27 @@ func (s *Store) submit(ctx context.Context, scope DatasetScope, in Input, key st
 			return err
 		}
 		var pipeline, rev any
+		var secondary *Input
 		if ref != nil {
 			var err error
-			plan, err = bind(ctx, tx, scope, *ref, in, slot)
+			plan, err = bind(ctx, tx, scope, *ref, *binding)
 			if err != nil {
 				return err
 			}
 			pipeline, rev = ref.Pipeline, ref.Revision
+			if binding.Secondary != nil {
+				secondary = &binding.Secondary.Input
+				kind = multiEngine
+			}
 		}
 		var prior *RevisionRef
 		var previous Input
+		var previousSecondary *Input
 		var original *Plan
-		err := tx.QueryRow(ctx, `SELECT id::text,dataset_id::text,version,plan,`+pipelineJSON+` FROM profile_jobs
-  WHERE workspace_id=$1 AND project_id=$2 AND actor=$3 AND request_key=$4`, ws, p, actor, key).Scan(&id, &previous.Dataset, &previous.Version, &original, &prior)
+		err := tx.QueryRow(ctx, `SELECT id::text,dataset_id::text,version,plan,`+pipelineJSON+`,`+secondaryJSON+` FROM profile_jobs
+  WHERE workspace_id=$1 AND project_id=$2 AND actor=$3 AND request_key=$4`, ws, p, actor, key).Scan(&id, &previous.Dataset, &previous.Version, &original, &prior, &previousSecondary)
 		if err == nil {
-			if previous != in || !reflect.DeepEqual(prior, ref) || !reflect.DeepEqual(original, plan) {
+			if previous != in || !reflect.DeepEqual(previousSecondary, secondary) || !reflect.DeepEqual(prior, ref) || !reflect.DeepEqual(original, plan) {
 				return ErrReplay
 			}
 			return nil
@@ -112,10 +119,11 @@ func (s *Store) submit(ctx context.Context, scope DatasetScope, in Input, key st
 		if full {
 			return ErrCapacity
 		}
-		err = tx.QueryRow(ctx, `INSERT INTO profile_jobs(workspace_id,project_id,dataset_id,version,actor,request_key,profiler,plan,pipeline_id,pipeline_revision)
-  SELECT workspace_id,project_id,dataset_id,version,$5,$6,$7,$8,$9,$10 FROM dataset_versions
+		secondaryDataset, secondaryVersion := secondaryValues(secondary)
+		err = tx.QueryRow(ctx, `INSERT INTO profile_jobs(workspace_id,project_id,dataset_id,version,actor,request_key,profiler,plan,pipeline_id,pipeline_revision,secondary_dataset_id,secondary_version)
+  SELECT workspace_id,project_id,dataset_id,version,$5,$6,$7,$8,$9,$10,$11,$12 FROM dataset_versions
   WHERE workspace_id=$1 AND project_id=$2 AND dataset_id=$3 AND version=$4 RETURNING id::text`,
-			ws, p, in.Dataset, in.Version, actor, key, kind, plan, pipeline, rev).Scan(&id)
+			ws, p, in.Dataset, in.Version, actor, key, kind, plan, pipeline, rev, secondaryDataset, secondaryVersion).Scan(&id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrHidden
 		}
@@ -147,6 +155,9 @@ func (s *Store) ReadJob(ctx context.Context, scope DatasetScope, in Input, id st
 		filter := pinned + " AND profiler=$5"
 		args = append(args, kind)
 		if id != "" {
+			if kind == "clean-v1" {
+				filter = pinned + " AND profiler IN ($5,'multi-v1')"
+			}
 			filter += " AND id=$6"
 			args = append(args, id)
 		}
@@ -164,10 +175,10 @@ func (s *Store) ReadJob(ctx context.Context, scope DatasetScope, in Input, id st
 				}
 			}
 		}
-		err := tx.QueryRow(ctx, `SELECT id::text,dataset_id::text,version,profiler,state,created_at,finished_at,plan,`+pipelineJSON+`,CASE WHEN profiler='full-v1' THEN result END,CASE WHEN profiler='clean-v1' THEN result END,
+		err := tx.QueryRow(ctx, `SELECT id::text,dataset_id::text,version,profiler,state,created_at,finished_at,plan,`+pipelineJSON+`,CASE WHEN profiler='full-v1' THEN result END,CASE WHEN profiler IN ('clean-v1','multi-v1') THEN result END,`+secondaryJSON+`,
    coalesce((SELECT jsonb_agg(jsonb_build_object('nodeIndex',node_index,'number',attempt,'startedAt',started_at,'endedAt',ended_at,'outcome',outcome) ORDER BY attempt)
     FROM profile_attempts WHERE job_id=j.id),'[]')
-   FROM profile_jobs j WHERE `+filter+" ORDER BY created_at DESC,id LIMIT 1", args...).Scan(&job.ID, &job.Dataset, &job.Version, &job.Profiler, &job.State, &job.CreatedAt, &job.FinishedAt, &job.Plan, &job.Pipeline, &job.Result, &job.Output, &job.Attempts)
+   FROM profile_jobs j WHERE `+filter+" ORDER BY created_at DESC,id LIMIT 1", args...).Scan(&job.ID, &job.Dataset, &job.Version, &job.Profiler, &job.State, &job.CreatedAt, &job.FinishedAt, &job.Plan, &job.Pipeline, &job.Result, &job.Output, &job.Secondary, &job.Attempts)
 		if errors.Is(err, pgx.ErrNoRows) {
 			if id != "" {
 				return ErrHidden

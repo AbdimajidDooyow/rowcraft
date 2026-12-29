@@ -1,10 +1,10 @@
 import { useEffect } from 'react'
-import { RunDetails, type Job } from '../datasets/Transform'
+import { ComparisonCounts, RunDetails, type Job } from '../datasets/Transform'
 import { outcomes, useJob } from '../datasets/useJob'
 import { title, type Block, type Pin, type Run } from './graph'
 
 type Props = {
-  path: string; run: Run; token: string; canWrite: boolean; nodes: Block[]; name: string
+  path: string; run: Run; token: string; canWrite: boolean; nodes: Block[]; name: string; secondaryName?: string
   expired: (e: unknown) => void; close: (pin: Pin) => void; recover: (id: string) => void
   update: (job: Job) => void
 }
@@ -20,7 +20,7 @@ export function states(job: Job | undefined, nodes: Block[]) {
   return result
 }
 
-export function Monitor({ path, run, token, canWrite, nodes, name, expired, close, recover, update }: Props) {
+export function Monitor({ path, run, token, canWrite, nodes, name, secondaryName, expired, close, recover, update }: Props) {
   const base = path + '/' + run.dataset + '/versions/' + run.version + '/transforms'
   const { job, error, retry, active, busy, action, load } = useJob<Job>(base, token, expired, run.id)
   useEffect(() => { if (job) update(job) }, [job])
@@ -32,7 +32,7 @@ export function Monitor({ path, run, token, canWrite, nodes, name, expired, clos
   return <section className="monitor" aria-label="Run monitor">
     <div className="dataset-title">
       <strong role="status">{busy && action === 'DELETE' ? 'Canceling…' : 'Run ' + job.state}</strong>
-      <small>Revision {job.pipeline?.revision} · {name} v{job.version} · {new Date(job.createdAt).toLocaleString()}</small>
+      <small>Revision {job.pipeline?.revision} · {name} v{job.version}{job.secondary && ' + ' + (secondaryName ?? job.secondary.dataset) + ' v' + job.secondary.version} · {new Date(job.createdAt).toLocaleString()}</small>
       {canWrite && active && <button className="secondary" disabled={busy} onClick={() => load('DELETE', run.id)}>Cancel run</button>}
       {job.output && <button onClick={() => close({ dataset: run.dataset, version: job.output!.version })}>Open output v{job.output.version}</button>}
     </div>
@@ -49,6 +49,7 @@ export function Monitor({ path, run, token, canWrite, nodes, name, expired, clos
     })}</div>
     {job.attempts.map(a => <p key={a.number}>Attempt {a.number} · {new Date(a.startedAt).toLocaleTimeString()}
       {a.endedAt && ' – ' + new Date(a.endedAt).toLocaleTimeString()} · Node {a.nodeIndex + 1} · {outcomes[a.outcome] ?? a.outcome}</p>)}
+    <ComparisonCounts diff={job.output?.diff} />
     <RunDetails job={job} />
   </section>
 }

@@ -61,7 +61,7 @@ func (s *Store) Claim(ctx context.Context, id string) (Lease, error) {
 	}
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `UPDATE profile_jobs SET state='running',attempt=attempt+1,lease_until=`+leaseExpiry+`
-    WHERE id=$1 AND state='queued' AND available_at<=clock_timestamp() AND profiler IN ('full-v1','clean-v1')
+    WHERE id=$1 AND state='queued' AND available_at<=clock_timestamp() AND profiler IN ('full-v1','clean-v1','multi-v1')
     RETURNING id::text,attempt,plan,pipeline_id IS NOT NULL`, id).Scan(&l.ID, &l.Number, &l.Plan, &l.Pipeline)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
@@ -138,7 +138,7 @@ func (s *Store) PublishJob(ctx context.Context, l Lease, result *Profile, output
 		}
 		var published any
 		if outcome == "succeeded" {
-			if kind == "clean-v1" {
+			if kind == "clean-v1" || kind == multiEngine {
 				if output == nil {
 					return ErrIntegrity
 				}
@@ -172,7 +172,7 @@ func appendOutput(ctx context.Context, tx pgx.Tx, id string, out *Output) error 
 		return err
 	}
 	return tx.QueryRow(ctx, `INSERT INTO dataset_versions(workspace_id,project_id,dataset_id,version,imported_by,request_key,request_digest,filename,row_count,dialect,literal_null,columns,source,checksum,parent,producer)
- SELECT j.workspace_id,j.project_id,j.dataset_id,(SELECT max(version)+1 FROM dataset_versions v WHERE (v.workspace_id,v.project_id,v.dataset_id)=(j.workspace_id,j.project_id,j.dataset_id)),j.actor,gen_random_uuid(),sha256(convert_to(j.plan::text,'UTF8')),'cleaned.json',$2,'typed-v1',true,$3,$4,$5,j.version,j.id FROM profile_jobs j WHERE id=$1 RETURNING version`, id, out.Counts[len(out.Counts)-1].Kept, out.columns, out.data, out.Checksum).Scan(&out.Version)
+ SELECT j.workspace_id,j.project_id,j.dataset_id,(SELECT max(version)+1 FROM dataset_versions v WHERE (v.workspace_id,v.project_id,v.dataset_id)=(j.workspace_id,j.project_id,j.dataset_id)),j.actor,gen_random_uuid(),sha256(convert_to(j.plan::text,'UTF8')),CASE WHEN j.profiler='multi-v1' THEN 'combined.json' ELSE 'cleaned.json' END,$2,'typed-v1',true,$3,$4,$5,j.version,j.id FROM profile_jobs j WHERE id=$1 RETURNING version`, id, out.Counts[len(out.Counts)-1].Kept, out.columns, out.data, out.Checksum).Scan(&out.Version)
 }
 
 func (s *Store) Recover(ctx context.Context) error {
@@ -210,14 +210,24 @@ func dispose(ctx context.Context, tx pgx.Tx, l Lease, result any, outcome string
 }
 
 func (s *Store) Source(ctx context.Context, l Lease) (*CSV, error) {
+	return s.jobSource(ctx, l, false)
+}
+
+func (s *Store) SecondarySource(ctx context.Context, l Lease) (*CSV, error) {
+	return s.jobSource(ctx, l, true)
+}
+
+func (s *Store) jobSource(ctx context.Context, l Lease, secondary bool) (*CSV, error) {
 	var data []byte
 	var hash string
 	var columns []Column
 	var opt CSVOptions
 	var count int
 	err := s.db.QueryRow(ctx, `SELECT v.source,v.checksum,v.columns,v.dialect,v.literal_null,v.row_count
- FROM profile_jobs j JOIN dataset_versions v USING(workspace_id,project_id,dataset_id,version)
- WHERE j.id=$1 AND j.attempt=$2 AND j.state='running' AND j.lease_until>clock_timestamp()`, l.ID, l.Number).Scan(&data, &hash, &columns, &opt.Dialect, &opt.LiteralNull, &count)
+ FROM profile_jobs j JOIN dataset_versions v ON (v.workspace_id,v.project_id)=(j.workspace_id,j.project_id)
+ AND (v.dataset_id,v.version)=(CASE WHEN $3 THEN j.secondary_dataset_id ELSE j.dataset_id END,
+                              CASE WHEN $3 THEN j.secondary_version ELSE j.version END)
+ WHERE j.id=$1 AND j.attempt=$2 AND j.state='running' AND j.lease_until>clock_timestamp()`, l.ID, l.Number, secondary).Scan(&data, &hash, &columns, &opt.Dialect, &opt.LiteralNull, &count)
 	if err != nil {
 		return nil, err
 	}

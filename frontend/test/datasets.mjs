@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { verifyPipelines } from './pipelines.mjs'
+import { verifyMultiInput } from './multi-input.mjs'
 
 export async function verifyDatasets(page) {
   const button = name => page.getByRole('button', { name, exact: true })
@@ -185,6 +186,7 @@ export async function verifyDatasets(page) {
   assert.equal(await page.locator('.explorer > .source > p > code').first().textContent(), digest)
   assert.equal(await versions.locator('option').count(), 4)
   await verifyPipelines(page, choose, waitForVersion)
+  await verifyMultiInput(page, choose, waitForVersion)
   await enter('← Projects')
   await enter('Delete')
   await enter('Confirm deletion')

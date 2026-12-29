@@ -7,10 +7,11 @@ import { Lineage, Transform, type Job } from './Transform'
 
 type Props = {
   inspect: (job: Job) => void; path: string; token: string; versions: Version[]; version: Version; canWrite: boolean
+  catalog: Version[]; openParent: (pin: { dataset: string; version: number }) => void
   open: (version: number) => void; select: (version: Version) => void; expired: (e: unknown) => void
 }
 
-export function Explorer({ inspect, path, token, version, versions, select, open, expired, canWrite }: Props) {
+export function Explorer({ catalog, openParent, inspect, path, token, version, versions, select, open, expired, canWrite }: Props) {
   const [view, setView] = useState('rows')
   const [started, setStarted] = useState(false)
   const quality = view === 'quality'
@@ -53,10 +54,13 @@ export function Explorer({ inspect, path, token, version, versions, select, open
     </div>
     <p className="facts">{version.count.toLocaleString()} rows · {version.width} columns · {size(version.bytes)}</p>
     <details className="source">
-      <summary>{version.parent ? 'Derived from v' + version.parent + ' · Run and source details' : 'Source details'}</summary>
+      <summary>{version.secondary ? 'Two inputs · Run and source details' : version.parent ? 'Derived from v' + version.parent + ' · Run and source details' : 'Source details'}</summary>
       <p>{version.filename} · {new Date(version.createdAt).toLocaleString()}</p>
       {version.parent ? <>
         <button className="link" onClick={() => open(version.parent!)}>Open input v{version.parent}</button>
+        {version.secondary && <button className="link" onClick={() => openParent(version.secondary!)}>
+          Open second input {catalog.find(v => v.dataset === version.secondary?.dataset)?.name} v{version.secondary.version}
+        </button>}
         <Lineage inspect={inspect} url={path + '/' + version.dataset + '/versions/' + version.parent + '/transforms/' + version.producer}
           token={token} expired={expired} />
       </> : <p>UTF-8 · {version.dialect} · {version.literalNull ? 'No null marker' : 'Null marker: \\N'}</p>}

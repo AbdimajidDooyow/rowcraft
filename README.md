@@ -2,7 +2,7 @@
 
 Rowcraft is a free, open-source visual data engineering studio in development. Its central workflow will let users turn data cleanup and analysis into reusable visual pipelines. Core functionality must be usable without paid APIs or commercial subscriptions.
 
-**Phase 06** adds reusable visual pipelines. Follow the [upgrade procedure](docs/DEPLOYMENT.md#phase-06-upgrade), open a project with a CSV and choose **Pipelines**. Name your pipeline and input. Choose **+ Add transform**, configure the operation and **Save revision**. Bind a compatible version and choose **Run pipeline**. Inspect the output or reopen a historical revision from its source details. See [pipeline verification](docs/TESTING.md#pipeline-verification).
+**Phase 07** adds joins, mapped unions and keyed comparisons. Open **Pipelines** in a project with imported versions, choose **+ Combine inputs**, and bind both named slots. Configure the column pairs, save a revision and run. Open the output to follow both exact input versions or return to the producing revision. See the [upgrade procedure](docs/DEPLOYMENT.md#phase-07-upgrade) and [verification walkthrough](docs/TESTING.md#multi-input-verification).
 
 For single-version cleaning, choose **Transform** on a dataset version. Inspect the evidence and example for a suggested fix, accept it into a draft or start with **+ Add step**. Review the sample, then choose **Run transformations**. Open the saved version to inspect its source and run. To repeat a run, return to its input and load the steps. See the [cleaning walkthrough](docs/TESTING.md#cleaning-walkthrough).
 

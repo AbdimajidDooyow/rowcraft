@@ -53,7 +53,7 @@ Complete O05. Add graph editing, named inputs, revision history, validation, run
 
 Add joins, unions, keyed comparisons and multi-parent lineage (F10, F09).
 
-- Verify all four diff categories against the shared fixture. Test missing and duplicate keys, incompatible schemas and a join exceeding its cardinality budget. No partial output survives a rejected plan.
+- Verify all four diff categories against the [shared fixture](TESTING.md#multi-input-verification). Test missing and duplicate keys, incompatible schemas and a join exceeding its cardinality budget. No partial output survives a rejected plan.
 - Traverse both parents of a published join. A foreign input binding is denied before execution.
 
 ## 08 · Analysis, visualization and export

@@ -1885,7 +1885,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Bind the saved slot names to exact versions in this project. Multi-input revisions require the secondary binding. Missing bindings and incompatible schemas are rejected before dispatch."
       }
     }
   },
@@ -2174,6 +2175,9 @@
           "producer": {
             "type": "string",
             "format": "uuid"
+          },
+          "secondary": {
+            "$ref": "#/components/schemas/VersionPin"
           }
         },
         "required": [
@@ -2374,7 +2378,10 @@
               "resource_limit",
               "access_revoked",
               "integrity",
-              "canceled"
+              "canceled",
+              "missing_key",
+              "duplicate_key",
+              "cardinality_limit"
             ]
           },
           "nodeIndex": {
@@ -2744,7 +2751,10 @@
             "minimum": 0
           },
           "profiler": {
-            "const": "clean-v1"
+            "enum": [
+              "clean-v1",
+              "multi-v1"
+            ]
           },
           "state": {
             "enum": [
@@ -2781,7 +2791,14 @@
             "type": "null"
           },
           "plan": {
-            "$ref": "#/components/schemas/Plan"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Plan"
+              },
+              {
+                "$ref": "#/components/schemas/MultiPlan"
+              }
+            ]
           },
           "output": {
             "type": "object",
@@ -2804,6 +2821,34 @@
               "duplicates": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "diff": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "added": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "removed": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "changed": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "unchanged": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "added",
+                  "removed",
+                  "changed",
+                  "unchanged"
+                ]
               }
             },
             "required": [
@@ -2830,6 +2875,9 @@
               "pipeline",
               "revision"
             ]
+          },
+          "secondary": {
+            "$ref": "#/components/schemas/VersionPin"
           }
         }
       },
@@ -2845,7 +2893,9 @@
             "enum": [
               "input",
               "transform",
-              "output"
+              "output",
+              "secondary",
+              "combine"
             ]
           },
           "step": {
@@ -2860,6 +2910,9 @@
             "type": "number",
             "minimum": -10000,
             "maximum": 10000
+          },
+          "combine": {
+            "$ref": "#/components/schemas/Combination"
           }
         },
         "required": [
@@ -2872,7 +2925,10 @@
         "additionalProperties": false,
         "properties": {
           "engine": {
-            "const": "clean-v1"
+            "enum": [
+              "clean-v1",
+              "multi-v1"
+            ]
           },
           "slot": {
             "type": "string",
@@ -2885,7 +2941,7 @@
               "$ref": "#/components/schemas/PipelineNode"
             },
             "minItems": 3,
-            "maxItems": 18
+            "maxItems": 19
           },
           "edges": {
             "type": "array",
@@ -2905,7 +2961,10 @@
                   "const": "out"
                 },
                 "to": {
-                  "const": "in"
+                  "enum": [
+                    "in",
+                    "right"
+                  ]
                 }
               },
               "required": [
@@ -2916,7 +2975,12 @@
               ]
             },
             "minItems": 2,
-            "maxItems": 17
+            "maxItems": 18
+          },
+          "secondarySlot": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
           }
         },
         "required": [
@@ -2924,7 +2988,27 @@
           "slot",
           "nodes",
           "edges"
-        ]
+        ],
+        "if": {
+          "properties": {
+            "engine": {
+              "const": "multi-v1"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "secondarySlot"
+          ],
+          "properties": {
+            "nodes": {
+              "minItems": 4
+            },
+            "edges": {
+              "minItems": 3
+            }
+          }
+        }
       },
       "PipelineDefinition": {
         "type": "object",
@@ -2936,25 +3020,13 @@
             "maxLength": 100
           },
           "example": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "dataset": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "version": {
-                "type": "integer",
-                "minimum": 1
-              }
-            },
-            "required": [
-              "dataset",
-              "version"
-            ]
+            "$ref": "#/components/schemas/VersionPin"
           },
           "graph": {
             "$ref": "#/components/schemas/PipelineGraph"
+          },
+          "secondary": {
+            "$ref": "#/components/schemas/VersionPin"
           }
         },
         "required": [
@@ -3010,22 +3082,7 @@
             "maxLength": 100
           },
           "example": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "dataset": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "version": {
-                "type": "integer",
-                "minimum": 1
-              }
-            },
-            "required": [
-              "dataset",
-              "version"
-            ]
+            "$ref": "#/components/schemas/VersionPin"
           },
           "graph": {
             "$ref": "#/components/schemas/PipelineGraph"
@@ -3066,6 +3123,9 @@
                     "failed",
                     "succeeded"
                   ]
+                },
+                "secondary": {
+                  "$ref": "#/components/schemas/VersionPin"
                 }
               },
               "required": [
@@ -3076,6 +3136,17 @@
                 "state"
               ]
             }
+          },
+          "secondary": {
+            "$ref": "#/components/schemas/VersionPin"
+          },
+          "secondaryColumns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Column"
+            },
+            "minItems": 1,
+            "maxItems": 128
           }
         },
         "required": [
@@ -3104,12 +3175,174 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100
+          },
+          "secondary": {
+            "$ref": "#/components/schemas/NamedInput"
           }
         },
         "required": [
           "dataset",
           "version",
           "slot"
+        ]
+      },
+      "VersionPin": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "dataset": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "dataset",
+          "version"
+        ]
+      },
+      "NamedInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "dataset": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "slot": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "dataset",
+          "version",
+          "slot"
+        ]
+      },
+      "Combination": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "join"
+              },
+              "mode": {
+                "enum": [
+                  "inner",
+                  "left"
+                ]
+              },
+              "duplicates": {
+                "enum": [
+                  "reject",
+                  "allow"
+                ]
+              },
+              "pairs": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 128,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "left": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "right": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "required": [
+                    "left",
+                    "right"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "op",
+              "mode",
+              "duplicates",
+              "pairs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "enum": [
+                  "union",
+                  "compare"
+                ]
+              },
+              "pairs": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 128,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "left": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "right": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "required": [
+                    "left",
+                    "right"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "op",
+              "pairs"
+            ]
+          }
+        ]
+      },
+      "MultiPlan": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "engine": {
+            "const": "multi-v1"
+          },
+          "steps": {
+            "type": "null"
+          },
+          "graph": {
+            "$ref": "#/components/schemas/PipelineGraph"
+          }
+        },
+        "required": [
+          "engine",
+          "steps",
+          "graph"
         ]
       }
     },

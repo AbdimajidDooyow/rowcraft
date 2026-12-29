@@ -7,7 +7,7 @@ export type Inspection = {
   columns: Column[]; sample: Values[]; checksum: string; count: number; dialect: string
 }
 export type Version = {
-  parent?: number; producer?: string
+  parent?: number; producer?: string; secondary?: { dataset: string; version: number }
   dataset: string; version: number; name: string; filename: string; count: number
   width: number; bytes: number; checksum: string; dialect: string; literalNull: boolean; createdAt: string
 }

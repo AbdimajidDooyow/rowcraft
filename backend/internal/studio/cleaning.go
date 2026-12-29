@@ -14,10 +14,11 @@ type snapshot struct {
 }
 
 type Output struct {
-	Version    int      `json:"version"`
-	Checksum   string   `json:"checksum"`
-	Counts     []Counts `json:"counts"`
-	Duplicates int      `json:"duplicates"`
+	Diff       *DiffCounts `json:"diff,omitempty"`
+	Version    int         `json:"version"`
+	Checksum   string      `json:"checksum"`
+	Counts     []Counts    `json:"counts"`
+	Duplicates int         `json:"duplicates"`
 	data       []byte
 	columns    []Column
 }
@@ -36,6 +37,10 @@ func (c *CSV) ExecutePlan(ctx context.Context, plan Plan, engine string, mb int,
 			return nil, err
 		}
 	}
+	return stageOutput(ctx, result, counts, engine, mb, report)
+}
+
+func stageOutput(ctx context.Context, result *CSV, counts []Counts, engine string, mb int, report func(int)) (*Output, error) {
 	data, err := json.Marshal(snapshot{result.Columns, result.rows})
 	if err != nil || len(data) > MaxCSVBytes {
 		return nil, ErrCapacity
@@ -96,7 +101,7 @@ func (s *Store) Review(ctx context.Context, scope DatasetScope, in Input, p Plan
 	}
 	review := Review{Suggestions: []Suggestion{}, Counts: []Counts{}}
 	if len(p.Steps) == 0 {
-		if p.Engine != "clean-v1" || p.Steps == nil {
+		if p.Engine != "clean-v1" || p.Graph != nil || p.Steps == nil {
 			return Review{}, &CSVError{"invalid_plan", 0}
 		}
 		review.Columns = c.Columns

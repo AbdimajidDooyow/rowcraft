@@ -88,6 +88,16 @@ Use one D010 job per path. Each attempt records its node index before the operat
 
 Use [React Flow](https://github.com/xyflow/xyflow) 13.1.0 for pan, zoom, drag and handles. The installed @xyflow/react package carries the MIT license, requires Node 20+ and accepts React and React DOM 18+, including the pinned 19.3.1 pair. Keep its attribution and license notices. No Pro component or hosted service. A custom SVG editor would require independent pointer, viewport and hit testing implementations. Use native controls for the synchronized list and inspector to retain the studio's focus styles and keyboard paths.
 
+## D013 · Adopted · 2026-12-29 · Two-input pipelines
+
+Add the `multi-v1` engine for two distinct named input slots and one binary operation. The graph supports unary clean-v1 steps on either branch and after the merge. It has at most sixteen operations in total, one output and no fan-out. Execution verifies both sources, then walks dependencies depth-first, left before right. Node positions and edge insertion order do not affect execution. Keep D012 and the existing request format for historical revisions.
+
+Each slot has its own immutable example and requires the same ordered names and types on rebinding. The reserved primary slot anchors the output dataset. The graph ports determine left and right evaluation, even when the inputs are wired in reverse. The secondary example and run input use scoped foreign keys. A derived version exposes the secondary parent through its unique producing run. This records both named roles even when both refer to the same version.
+
+Join supports inner and left joins with explicit reject or allow policies for repeated keys. Compare requires one row per key and returns exact four-way counts plus typed before and after values. Both reject missing key components. Union maps all columns one-to-one, preserves duplicates and appends right rows after left rows. Use D011 typed equality and order rules. See [the operator contract](API.md#two-input-pipelines).
+
+Bound both inputs to the existing 4 MiB per-version limit. Before expansion, cap each combined result at 50,000 rows, 400,000 cells and 128 columns. Bound encoded intermediate combination and final output to 4 MiB. Use the existing execution lease and attempt limits. Migration 007 adds input references without rewriting earlier snapshots. Old workers claim the existing job kinds only. Upgrade the API and workers together to enable the new graph format.
+
 ## Open decisions
 
 | ID | Resolve by | Evidence needed |
