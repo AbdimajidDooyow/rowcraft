@@ -8,7 +8,7 @@
 
 Rehearsed migration 006 on a network-disabled restore before upgrading the local catalog. A restricted-role run in a temporary project published the expected typed rows and recorded the final node, input and revision. Removed only the temporary project. The original project, 11 dataset versions and their ordered identities and checksums matched before and after with zero checksum mismatches.
 
-Hosted Chrome caught races while opening output lineage and returning to an input. Both paths now wait for the catalog refresh before exposing dataset actions. Browser checks wait for the selected version and for the conflicting save response before checking draft preservation.
+Hosted Chrome caught races while opening output lineage and returning to an input. Both paths now wait for the catalog refresh before exposing dataset actions. Browser checks wait for the selected version and for the conflicting save response before checking draft preservation. The canvas retains node measurements across run polling and editor updates.
 
 **Limits.** A graph has one named input, 1–16 transforms and one output. Rebinding requires the same ordered column names and types. The input and encoded output retain their 4 MiB ceilings. Retries restart at input and retain prior attempts. Intermediate results are held in memory. Phase 07 is unstarted.
 

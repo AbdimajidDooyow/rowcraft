@@ -36,14 +36,28 @@ export function Canvas({ graph, selected, locked, select, change, wire, status }
     return vertical ? { x: y * 2, y: x / 2 } : { x, y }
   }
   const [moving, setMoving] = useState<{ id: string; x: number; y: number }>()
+  const [measurements, setMeasurements] = useState<Record<string, Card['measured']>>({})
   const nodes: Card[] = graph.nodes.map(n => ({
     id: n.id, type: 'card', position: moving?.id === n.id ? moving : position(n),
+    measured: measurements[n.id],
     data: { block: n, vertical, status: status.get(n.id), selected: n.id === selected,
       detail: n.step ? n.step.column ?? n.step.columns?.join(', ') ?? 'Select columns'
         : n.kind === 'input' ? graph.slot : 'New version' },
   }))
   return <div className="canvas">
     <ReactFlow<Card> key={String(vertical)} nodes={nodes} nodeTypes={nodeTypes}
+      onNodesChange={changes => {
+        // Keep layout measurements when rebuilding controlled nodes during polling or selection.
+        for (const change of changes.toArray()) {
+          if (change.type !== 'dimensions' || !change.dimensions) continue
+          const { id, dimensions } = change
+          setMeasurements(previous => {
+            const current = previous[id]
+            return current?.width === dimensions.width && current?.height === dimensions.height
+              ? previous : { ...previous, [id]: dimensions }
+          })
+        }
+      }}
       edges={graph.edges.map(e => ({ id: e.target, source: e.source, target: e.target,
         sourceHandle: e.from, targetHandle: e.to, markerEnd: { type: MarkerType.ArrowClosed, color: '#5473c0' } }))}
       onNodeClick={(_, n) => select(n.id)}
