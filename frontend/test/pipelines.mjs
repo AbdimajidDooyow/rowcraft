@@ -16,6 +16,12 @@ export async function verifyPipelines(page, choose) {
     await button('Open output v' + version).waitFor()
     return monitor.locator('code').last().textContent()
   }
+  async function openSource(version) {
+    await enter('Open output v' + version)
+    await page.waitForFunction(expected =>
+      document.querySelector('select[aria-label="Dataset version"]')?.value === String(expected), version)
+    await page.locator('.source summary').first().press('Enter')
+  }
   await enter('Pipelines')
   await type('Pipeline name', 'Monthly orders')
   await type('Input name', 'Orders')
@@ -60,8 +66,7 @@ export async function verifyPipelines(page, choose) {
   assert.match(hash, /^[a-f0-9]{64}$/)
   await bind.press('Home')
   await run(6)
-  await enter('Open output v6')
-  await page.locator('.source summary').first().press('Enter')
+  await openSource(6)
   await button('Open input v4').waitFor()
   await enter('Open pipeline revision 1')
   await button('Open output v6').waitFor()
@@ -72,8 +77,7 @@ export async function verifyPipelines(page, choose) {
   await text('Revision 1')
   await bind.press('End')
   assert.equal(await run(7), hash)
-  await enter('Open output v7')
-  await page.locator('.source summary').first().press('Enter')
+  await openSource(7)
   await button('Open input v1').waitFor()
   await button('Open pipeline revision 1').waitFor()
   assert.equal(await page.locator('.explorer > .source > p > code').first().textContent(), hash)

@@ -67,6 +67,7 @@ export function Datasets({ project, path, token, canWrite, expired, back }: Prop
         canWrite={canWrite} expired={expired} job={pipeline.job} close={pin => {
           setPipeline(undefined)
           setNotice('')
+          setLoading(true)
           setTarget(pin ?? active)
           setRefresh(n => n + 1)
         }} />
