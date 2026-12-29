@@ -129,8 +129,15 @@ export async function verifyPipelines(page, choose) {
   await page.mouse.move(before.x + 40, before.y + 75, { steps: 8 })
   await page.mouse.up()
   assert.ok((await card.boundingBox()).y > before.y + 30)
-  await page.route('**/pipelines/*/revisions', route => route.fulfill({ status: 412 }), { times: 1 })
-  await enter('Save revision')
+  const revisionsPath = url => /\/pipelines\/[^/]+\/revisions$/.test(url.pathname)
+  await page.route(revisionsPath, route => route.fulfill({
+    status: 412, json: { code: 'revision_conflict' },
+  }), { times: 1 })
+  const [conflict] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === 'POST' && revisionsPath(new URL(response.url()))),
+    button('Save revision').click(),
+  ])
+  assert.equal(conflict.status(), 412)
   await button('Save as new pipeline').waitFor()
   assert.equal(await page.getByLabel('New column name').inputValue(), 'result')
   page.once('dialog', dialog => dialog.accept())
